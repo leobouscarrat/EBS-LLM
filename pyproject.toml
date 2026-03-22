@@ -55,5 +55,6 @@ convention = "google"
 dev = [
     "altair>=6.0.0",
     "marimo>=0.21.1",
+    "pandas>=3.0.1",
     "ruff>=0.15.7",
 ]
