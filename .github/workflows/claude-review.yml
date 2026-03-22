@@ -16,3 +16,12 @@ jobs:
       - uses: anthropics/claude-code-action@beta
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          direct_prompt: |
+            Please review this pull request for the EBS-LLM project (epidemiological event-based surveillance pipeline).
+            Check for:
+            - Code correctness and potential bugs
+            - Adherence to project conventions (see CLAUDE.md): Google docstrings, ruff linting, uv for deps
+            - Pipeline consistency (LLM structured output via instructor+Pydantic, SQLite for storage)
+            - Security issues (no hardcoded secrets, no SQL injection)
+            - Anything that could break the Ollama/qwen2.5:3b integration
+            Be concise and focus on actionable feedback.

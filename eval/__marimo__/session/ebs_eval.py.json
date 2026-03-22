@@ -1,0 +1,254 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.21.1",
+    "script_metadata_hash": null
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "1d0db38904205bec4d6f6f6a1f6cec3e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "654318797fcc60e8c012fc01d70c39fa",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"ebs-llm-relevance-filter-evaluation\">EBS-LLM \u2014 Relevance Filter Evaluation</h1>\n<span class=\"paragraph\">Evaluates <code>score_article()</code> on a labelled set of health articles:</span>\n<ul>\n<li><strong>Positives</strong> (label=1): recent WHO Disease Outbreak News \u2014 all EBS-relevant by definition</li>\n<li><strong>Negatives</strong> (label=0): WHO health pages on policy, statistics, guidelines \u2014 not EBS-relevant</li>\n</ul>\n<span class=\"paragraph\">LLM scores are cached in <code>eval/data/scores_cache.csv</code>.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "4589e3e2f13dea4b514730b48cd06d8d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "Imports OK\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "6389014f95a6d381dbbeafdb9dccf9d9",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='bkHC-0' random-id='556ccf33-cd2b-5f93-cc36-ece4f833a2e6'><marimo-table data-initial-value='[]' data-label='null' data-data='&quot;[{&#92;&quot;title&#92;&quot;:&#92;&quot;International food safety event: Infant formula and products containing arachidonic acid oil contaminated with cereulide toxin - Multi-country&#92;&quot;,&#92;&quot;label&#92;&quot;:1},{&#92;&quot;title&#92;&quot;:&#92;&quot;Mpox: recombinant virus with genomic elements of clades Ib and IIb - Global&#92;&quot;,&#92;&quot;label&#92;&quot;:1},{&#92;&quot;title&#92;&quot;:&#92;&quot;Nipah virus infection - Bangladesh&#92;&quot;,&#92;&quot;label&#92;&quot;:1},{&#92;&quot;title&#92;&quot;:&#92;&quot;Nipah virus infection - India&#92;&quot;,&#92;&quot;label&#92;&quot;:1},{&#92;&quot;title&#92;&quot;:&#92;&quot;Marburg virus disease - Ethiopia&#92;&quot;,&#92;&quot;label&#92;&quot;:1}]&quot;' data-total-rows='5' data-total-columns='2' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='true' data-page-size='10' data-field-types='[[&quot;title&quot;,[&quot;string&quot;,&quot;str&quot;]],[&quot;label&quot;,[&quot;integer&quot;,&quot;int64&quot;]]]' data-show-filters='true' data-show-download='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[]' data-has-stable-row-id='false' data-lazy='false' data-preload='false' data-download-file-name='&quot;df&quot;'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "Fetching up to 50 WHO DON articles...\nFetched 50 WHO DON articles\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "c1f73eeea4eda7946d9694a675d3fcfd",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='lEQa-0' random-id='ba7e3503-108b-e482-ddfb-ba9506bb9303'><marimo-table data-initial-value='[]' data-label='null' data-data='&quot;[{&#92;&quot;title&#92;&quot;:&#92;&quot;WHO World Health Statistics 2023&#92;&quot;,&#92;&quot;label&#92;&quot;:0},{&#92;&quot;title&#92;&quot;:&#92;&quot;WHO Global TB Report 2023&#92;&quot;,&#92;&quot;label&#92;&quot;:0},{&#92;&quot;title&#92;&quot;:&#92;&quot;WHO Mental Health Report 2022&#92;&quot;,&#92;&quot;label&#92;&quot;:0},{&#92;&quot;title&#92;&quot;:&#92;&quot;WHO Immunization coverage 2022&#92;&quot;,&#92;&quot;label&#92;&quot;:0},{&#92;&quot;title&#92;&quot;:&#92;&quot;WHO Global NCD report&#92;&quot;,&#92;&quot;label&#92;&quot;:0}]&quot;' data-total-rows='5' data-total-columns='2' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='true' data-page-size='10' data-field-types='[[&quot;title&quot;,[&quot;string&quot;,&quot;str&quot;]],[&quot;label&quot;,[&quot;integer&quot;,&quot;int64&quot;]]]' data-show-filters='true' data-show-download='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[]' data-has-stable-row-id='false' data-lazy='false' data-preload='false' data-download-file-name='&quot;df&quot;'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "Fetching 20 negative examples...\nFetched 20 negatives\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "PKri",
+      "code_hash": "c89619834b8c52ac9dbd280d3ffa4d1e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='PKri-0' random-id='761bf0cc-07a9-26ce-7936-86d893ccebba'><marimo-table data-initial-value='[]' data-label='null' data-data='&quot;[{&#92;&quot;title&#92;&quot;:&#92;&quot;International food safety event: Infant formula and products containing arachidonic acid oil contaminated with cereulide toxin - Multi-country&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;source&#92;&quot;:&#92;&quot;who_don&#92;&quot;},{&#92;&quot;title&#92;&quot;:&#92;&quot;Mpox: recombinant virus with genomic elements of clades Ib and IIb - Global&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;source&#92;&quot;:&#92;&quot;who_don&#92;&quot;},{&#92;&quot;title&#92;&quot;:&#92;&quot;Nipah virus infection - Bangladesh&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;source&#92;&quot;:&#92;&quot;who_don&#92;&quot;},{&#92;&quot;title&#92;&quot;:&#92;&quot;Nipah virus infection - India&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;source&#92;&quot;:&#92;&quot;who_don&#92;&quot;},{&#92;&quot;title&#92;&quot;:&#92;&quot;Marburg virus disease - Ethiopia&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;source&#92;&quot;:&#92;&quot;who_don&#92;&quot;}]&quot;' data-total-rows='5' data-total-columns='3' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='true' data-page-size='10' data-field-types='[[&quot;title&quot;,[&quot;string&quot;,&quot;str&quot;]],[&quot;label&quot;,[&quot;integer&quot;,&quot;int64&quot;]],[&quot;source&quot;,[&quot;string&quot;,&quot;str&quot;]]]' data-show-filters='true' data-show-download='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[]' data-has-stable-row-id='false' data-lazy='false' data-preload='false' data-download-file-name='&quot;df&quot;'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "Dataset: 70 articles  |  positives=50  negatives=20\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "Xref",
+      "code_hash": "ec9665c943d1937a16756eeabcef203f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='Xref-0' random-id='858fae57-7e04-1284-d91c-2cb698b4979c'><marimo-table data-initial-value='[]' data-label='null' data-data='&quot;[{&#92;&quot;id&#92;&quot;:&#92;&quot;https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON596&#92;&quot;,&#92;&quot;score&#92;&quot;:0.8,&#92;&quot;relevant&#92;&quot;:true,&#92;&quot;justification&#92;&quot;:&#92;&quot;The article describes a multi-country outbreak of contaminated infant formula, which is an infectious disease event with significant public health impact.&#92;&quot;},{&#92;&quot;id&#92;&quot;:&#92;&quot;https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON595&#92;&quot;,&#92;&quot;score&#92;&quot;:0.85,&#92;&quot;relevant&#92;&quot;:true,&#92;&quot;justification&#92;&quot;:&#92;&quot;The article describes a recombinant virus with genomic elements of two distinct MPXV clades, which is a significant emergence of a new infectious disease and a change in the epidemiological status of a known pathogen (MPXV).&#92;&quot;},{&#92;&quot;id&#92;&quot;:&#92;&quot;https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON594&#92;&quot;,&#92;&quot;score&#92;&quot;:0.9,&#92;&quot;relevant&#92;&quot;:true,&#92;&quot;justification&#92;&quot;:&#92;&quot;The article describes a confirmed case of Nipah virus infection in Bangladesh, which is a new and unusual event in a specific location, meeting the criteria for relevance in epidemiological event-based surveillance.&#92;&quot;}]&quot;' data-total-rows='3' data-total-columns='3' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='true' data-page-size='10' data-field-types='[[&quot;score&quot;,[&quot;number&quot;,&quot;float64&quot;]],[&quot;relevant&quot;,[&quot;string&quot;,&quot;object&quot;]],[&quot;justification&quot;,[&quot;string&quot;,&quot;object&quot;]]]' data-show-filters='true' data-show-download='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[[&quot;id&quot;,[&quot;string&quot;,&quot;str&quot;]]]' data-has-stable-row-id='false' data-lazy='false' data-preload='false' data-download-file-name='&quot;df&quot;'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "Already scored: 0 | To score: 70\n  Scored 10/70...\n  Scored 20/70...\n  Scored 30/70...\n  Scored 40/70...\n  Scored 50/70...\n  Scored 60/70...\n  Scored 70/70...\nSaved 70 scores to cache\nScore cache: 70 articles\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "d8f58a39740329fa5b79280c29acff5f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='SFPL-0' random-id='91b76447-9032-6214-9a91-2077023ba62f'><marimo-table data-initial-value='[]' data-label='null' data-data='&quot;[{&#92;&quot;title&#92;&quot;:&#92;&quot;International food safety event: Infant formula and products containing arachidonic acid oil contaminated with cereulide toxin - Multi-country&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;score&#92;&quot;:0.8},{&#92;&quot;title&#92;&quot;:&#92;&quot;Mpox: recombinant virus with genomic elements of clades Ib and IIb - Global&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;score&#92;&quot;:0.85},{&#92;&quot;title&#92;&quot;:&#92;&quot;Nipah virus infection - Bangladesh&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;score&#92;&quot;:0.9},{&#92;&quot;title&#92;&quot;:&#92;&quot;Nipah virus infection - India&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;score&#92;&quot;:0.9},{&#92;&quot;title&#92;&quot;:&#92;&quot;Marburg virus disease - Ethiopia&#92;&quot;,&#92;&quot;label&#92;&quot;:1,&#92;&quot;score&#92;&quot;:0.9}]&quot;' data-total-rows='5' data-total-columns='3' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='true' data-page-size='10' data-field-types='[[&quot;title&quot;,[&quot;string&quot;,&quot;str&quot;]],[&quot;label&quot;,[&quot;integer&quot;,&quot;int64&quot;]],[&quot;score&quot;,[&quot;number&quot;,&quot;float64&quot;]]]' data-show-filters='true' data-show-download='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[]' data-has-stable-row-id='false' data-lazy='false' data-preload='false' data-download-file-name='&quot;df&quot;'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "Evaluation set: 70 articles\n       count   mean    std  min   25%   50%  75%  max\nlabel                                                \n0       20.0  0.000  0.000  0.0  0.00  0.00  0.0  0.0\n1       50.0  0.841  0.139  0.2  0.85  0.85  0.9  1.0\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "BYtC",
+      "code_hash": "107029232beb79055adcaf5602e81d32",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='BYtC-0' random-id='10fc591d-f509-6168-0f53-0fc7cc1b7272'><marimo-vega data-initial-value='{}' data-label='null' data-spec='{&quot;config&quot;:{&quot;view&quot;:{&quot;continuousWidth&quot;:300,&quot;continuousHeight&quot;:300}},&quot;data&quot;:{&quot;url&quot;:&quot;./@file/111157-1335410-gNrP8jxY.csv&quot;,&quot;format&quot;:{&quot;type&quot;:&quot;csv&quot;}},&quot;mark&quot;:{&quot;type&quot;:&quot;bar&quot;,&quot;binSpacing&quot;:2,&quot;opacity&quot;:0.7},&quot;encoding&quot;:{&quot;color&quot;:{&quot;field&quot;:&quot;label&quot;,&quot;legend&quot;:{&quot;labelExpr&quot;:&quot;datum.value == 1 ? &#x27;Positive (EBS)&#x27; : &#x27;Negative&#x27;&quot;,&quot;title&quot;:&quot;Label&quot;},&quot;scale&quot;:{&quot;domain&quot;:[0,1],&quot;range&quot;:[&quot;#e15759&quot;,&quot;#4e79a7&quot;]},&quot;type&quot;:&quot;nominal&quot;},&quot;x&quot;:{&quot;bin&quot;:{&quot;step&quot;:0.05},&quot;field&quot;:&quot;score&quot;,&quot;title&quot;:&quot;Relevance score&quot;,&quot;type&quot;:&quot;quantitative&quot;},&quot;y&quot;:{&quot;aggregate&quot;:&quot;count&quot;,&quot;title&quot;:&quot;Number of articles&quot;,&quot;type&quot;:&quot;quantitative&quot;}},&quot;height&quot;:300,&quot;title&quot;:&quot;Score distribution by label&quot;,&quot;width&quot;:600,&quot;&#36;schema&quot;:&quot;https://vega.github.io/schema/vega-lite/v6.1.0.json&quot;}' data-chart-selection='true' data-field-selection='true' data-embed-options='{}'></marimo-vega></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stderr",
+          "text": "\u001b[33m[W 260322 16:21:54 altair_transformer:79]\u001b(B\u001b[m Failed to convert data to arrow format, falling back to CSV: `Import pyarrow` failed.  Use pip or conda to install the pyarrow package.\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "e0981283a329685da9477ea320797368",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='RGSE-0' random-id='4f1d516b-b5f6-2fec-35c6-147f0d5d8814'><marimo-table data-initial-value='[]' data-label='null' data-data='&quot;[{&#92;&quot;threshold&#92;&quot;:0.1,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:1.0,&#92;&quot;f1&#92;&quot;:1.0,&#92;&quot;tp&#92;&quot;:50,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:0,&#92;&quot;tn&#92;&quot;:20},{&#92;&quot;threshold&#92;&quot;:0.2,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:1.0,&#92;&quot;f1&#92;&quot;:1.0,&#92;&quot;tp&#92;&quot;:50,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:0,&#92;&quot;tn&#92;&quot;:20},{&#92;&quot;threshold&#92;&quot;:0.3,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:0.96,&#92;&quot;f1&#92;&quot;:0.98,&#92;&quot;tp&#92;&quot;:48,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:2,&#92;&quot;tn&#92;&quot;:20},{&#92;&quot;threshold&#92;&quot;:0.4,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:0.96,&#92;&quot;f1&#92;&quot;:0.98,&#92;&quot;tp&#92;&quot;:48,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:2,&#92;&quot;tn&#92;&quot;:20},{&#92;&quot;threshold&#92;&quot;:0.5,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:0.96,&#92;&quot;f1&#92;&quot;:0.98,&#92;&quot;tp&#92;&quot;:48,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:2,&#92;&quot;tn&#92;&quot;:20},{&#92;&quot;threshold&#92;&quot;:0.6,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:0.96,&#92;&quot;f1&#92;&quot;:0.98,&#92;&quot;tp&#92;&quot;:48,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:2,&#92;&quot;tn&#92;&quot;:20},{&#92;&quot;threshold&#92;&quot;:0.7,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:0.96,&#92;&quot;f1&#92;&quot;:0.98,&#92;&quot;tp&#92;&quot;:48,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:2,&#92;&quot;tn&#92;&quot;:20},{&#92;&quot;threshold&#92;&quot;:0.8,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:0.96,&#92;&quot;f1&#92;&quot;:0.98,&#92;&quot;tp&#92;&quot;:48,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:2,&#92;&quot;tn&#92;&quot;:20},{&#92;&quot;threshold&#92;&quot;:0.9,&#92;&quot;precision&#92;&quot;:1.0,&#92;&quot;recall&#92;&quot;:0.48,&#92;&quot;f1&#92;&quot;:0.649,&#92;&quot;tp&#92;&quot;:24,&#92;&quot;fp&#92;&quot;:0,&#92;&quot;fn&#92;&quot;:26,&#92;&quot;tn&#92;&quot;:20}]&quot;' data-total-rows='9' data-total-columns='8' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='true' data-page-size='10' data-field-types='[[&quot;threshold&quot;,[&quot;number&quot;,&quot;float64&quot;]],[&quot;precision&quot;,[&quot;number&quot;,&quot;float64&quot;]],[&quot;recall&quot;,[&quot;number&quot;,&quot;float64&quot;]],[&quot;f1&quot;,[&quot;number&quot;,&quot;float64&quot;]],[&quot;tp&quot;,[&quot;integer&quot;,&quot;int64&quot;]],[&quot;fp&quot;,[&quot;integer&quot;,&quot;int64&quot;]],[&quot;fn&quot;,[&quot;integer&quot;,&quot;int64&quot;]],[&quot;tn&quot;,[&quot;integer&quot;,&quot;int64&quot;]]]' data-show-filters='true' data-show-download='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='true' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[]' data-has-stable-row-id='false' data-lazy='false' data-preload='false' data-download-file-name='&quot;df&quot;'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": "be2ab2c3af2bdc56eff96825b125111e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='Kclp-0' random-id='3e1c79eb-fd8b-6f16-40a9-70f4ae4691f0'><marimo-vega data-initial-value='{}' data-label='null' data-spec='{&quot;config&quot;:{&quot;view&quot;:{&quot;continuousWidth&quot;:300,&quot;continuousHeight&quot;:300}},&quot;data&quot;:{&quot;url&quot;:&quot;./@file/1424-1335410-UacPxSc3.csv&quot;,&quot;format&quot;:{&quot;type&quot;:&quot;csv&quot;}},&quot;mark&quot;:{&quot;type&quot;:&quot;line&quot;},&quot;encoding&quot;:{&quot;tooltip&quot;:[{&quot;field&quot;:&quot;threshold&quot;,&quot;type&quot;:&quot;quantitative&quot;},{&quot;field&quot;:&quot;precision&quot;,&quot;type&quot;:&quot;quantitative&quot;},{&quot;field&quot;:&quot;recall&quot;,&quot;type&quot;:&quot;quantitative&quot;}],&quot;x&quot;:{&quot;field&quot;:&quot;recall&quot;,&quot;scale&quot;:{&quot;domain&quot;:[0,1]},&quot;type&quot;:&quot;quantitative&quot;},&quot;y&quot;:{&quot;field&quot;:&quot;precision&quot;,&quot;scale&quot;:{&quot;domain&quot;:[0,1]},&quot;type&quot;:&quot;quantitative&quot;}},&quot;height&quot;:350,&quot;title&quot;:&quot;Precision-Recall curve&quot;,&quot;width&quot;:400,&quot;&#36;schema&quot;:&quot;https://vega.github.io/schema/vega-lite/v6.1.0.json&quot;}' data-chart-selection='true' data-field-selection='true' data-embed-options='{}'></marimo-vega></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stderr",
+          "text": "\u001b[33m[W 260322 16:21:54 altair_transformer:79]\u001b(B\u001b[m Failed to convert data to arrow format, falling back to CSV: `Import pyarrow` failed.  Use pip or conda to install the pyarrow package.\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "emfo",
+      "code_hash": "dbebb6d1fa7448264c3232c9a76e6da0",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='emfo-0' random-id='e7b9c822-3225-5e49-2b0b-e5510a64b41d'><marimo-table data-initial-value='[]' data-label='null' data-data='&quot;[{&#92;&quot;title&#92;&quot;:&#92;&quot;Seasonal influenza - Global situation&#92;&quot;,&#92;&quot;score&#92;&quot;:0.2,&#92;&quot;justification&#92;&quot;:&#92;&quot;The article primarily discusses seasonal influenza, its evolution, and the effectiveness of the vaccine, without describing an outbreak, unusual disease cluster, or change in epidemiological status of a known disease. It does not describe the emergence, spread, or re-emergence of an infectious disease or pathogen, nor does it mention a zoonotic spillover event or novel pathogen detection.&#92;&quot;},{&#92;&quot;title&#92;&quot;:&#92;&quot;Trends of acute respiratory infection, including human metapneumovirus, in the Northern Hemisphere&#92;&quot;,&#92;&quot;score&#92;&quot;:0.2,&#92;&quot;justification&#92;&quot;:&#92;&quot;The article primarily discusses trends in acute respiratory infections and the detection of various respiratory pathogens in China, without describing an outbreak, emergence, or unusual epidemiological status of a disease. It does not meet the criteria for relevance in epidemiological event-based surveillance.&#92;&quot;}]&quot;' data-total-rows='2' data-total-columns='3' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='true' data-page-size='10' data-field-types='[[&quot;title&quot;,[&quot;string&quot;,&quot;str&quot;]],[&quot;score&quot;,[&quot;number&quot;,&quot;float64&quot;]],[&quot;justification&quot;,[&quot;string&quot;,&quot;object&quot;]]]' data-show-filters='true' data-show-download='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[]' data-has-stable-row-id='false' data-lazy='false' data-preload='false' data-download-file-name='&quot;df&quot;'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "False negatives (threshold=0.5): 2\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "Hstk",
+      "code_hash": "deadcb7b38b238dbf3749baa899ba7b5",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='Hstk-0' random-id='4f2fa819-6533-5248-b712-95cb521682e9'><marimo-table data-initial-value='[]' data-label='null' data-data='&quot;[]&quot;' data-total-rows='0' data-total-columns='3' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='true' data-page-size='10' data-field-types='[[&quot;title&quot;,[&quot;string&quot;,&quot;str&quot;]],[&quot;score&quot;,[&quot;number&quot;,&quot;float64&quot;]],[&quot;justification&quot;,[&quot;string&quot;,&quot;object&quot;]]]' data-show-filters='true' data-show-download='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[]' data-has-stable-row-id='false' data-lazy='false' data-preload='false' data-download-file-name='&quot;df&quot;'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "False positives (threshold=0.5): 0\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "eMHU",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    }
+  ]
+}
