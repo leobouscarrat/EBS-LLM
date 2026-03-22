@@ -67,7 +67,7 @@ def main() -> None:
         print(f"GitHub Models API call failed: {e}")
         raise SystemExit(1)
 
-    if not response.choices:
+    if not response.choices or not response.choices[0].message:
         print("No response from model.")
         raise SystemExit(1)
 
