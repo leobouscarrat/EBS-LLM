@@ -23,16 +23,13 @@ Inspired by a previous project done a few years ago. The tool monitors open sour
 - [uv](https://github.com/astral-sh/uv)
 - [Ollama](https://ollama.ai) running locally with `qwen2.5:3b` pulled
 
-```bash
-ollama pull qwen2.5:3b
-```
-
 ## Installation
 
 ```bash
 git clone <repo>
 cd ebs-llm
 uv sync
+ollama pull qwen2.5:3b
 ```
 
 ## Usage
