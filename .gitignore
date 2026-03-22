@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Environment / secrets — never commit API keys
+.env
+.env.*
+
+thesis_manuscript/*
+
+# Data / DB
+data/
+
+# Evaluation notebooks and datasets (exploration only, not versioned)
+eval/
+
+# Claude AI files
+.claude/*
+.mcp.json
