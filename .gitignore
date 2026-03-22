@@ -30,3 +30,6 @@ eval/data/eventEpi_idb.csv
 # Claude AI files
 .claude/*
 .mcp.json
+
+# Windows NTFS alternate data streams (WSL artefact)
+*:Zone.Identifier

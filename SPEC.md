@@ -44,9 +44,11 @@ Les champs MVP sont suffisants pour la comparaison de nouveauté en V1.
 
 ### 2.3 Nouveauté
 
-Un article est **nouveau** s'il décrit un événement épidémiologique dont la combinaison `(disease, location, epi_status)` n'existe pas encore dans la base de connaissance, **ou** dont le statut épidémiologique a changé par rapport à l'état connu.
+Un article est **nouveau** s'il décrit un événement épidémiologique dont la combinaison `(disease_id, country_code, epi_status)` n'existe pas encore dans la base de connaissance, **ou** dont le statut épidémiologique a changé par rapport à l'état connu.
 
-**Règle temporelle** : un arc `(disease, location)` dans la KB expire après **6 mois** d'inactivité — une réapparition après cette période est considérée comme nouvelle. Ce paramètre est configurable.
+**V1 : comparaison au niveau pays.** La question de la granularité sous-nationale (région, ville) est ouverte — voir §5.2.2 et §10.
+
+**Règle temporelle** : un arc `(disease_id, country_code)` dans la KB expire après **6 mois** d'inactivité — une réapparition après cette période est considérée comme nouvelle. Ce paramètre est configurable.
 
 **Phases épidémiologiques** (transitions = événements nouveaux) :
 ```
@@ -88,9 +90,21 @@ score_final = α × score_novelty + (1 - α) × score_interest    (α > 0.5)
                     < seuil_min                ≥ seuil_min
                     (rejeté)                       │
                                                    ▼
+                                        [FSD — Déduplication]  (FAISS cosine)
+                                                   │
+                                        doublon ?──┤
+                                        (score=0)  │ non-doublon
+                                                   ▼
                                         [Event Extractor]  (LLM)
                                                    │
-                                        {disease, location, date,
+                                        list[EpiEvent] bruts
+                                        + vérification grounding
+                                                   │
+                                                   ▼
+                                        [Disease Normalizer]
+                                        (DB multilingue Orphanet/Wikidata)
+                                                   │
+                                        {disease_id, location, date,
                                          population, epi_status}
                                                    │
                                                    ▼
@@ -165,39 +179,91 @@ score_final = α × score_novelty + (1 - α) × score_interest    (α > 0.5)
 
 ### 5.2 Extraction d'événements
 
-**Approche** : LLM open source (même infrastructure qu'en 5.1) avec structured output (Pydantic) :
+L'extraction se déroule en deux sous-étapes : extraction LLM puis normalisation.
+
+#### 5.2.1 Extraction LLM
+
+**Approche** : LLM open source (même infrastructure qu'en 5.1) avec structured output (Pydantic). Un article peut décrire plusieurs événements épidémiologiques (ex. rapport multi-pays) — le modèle retourne une liste :
+
 ```python
 class EpiEvent(BaseModel):
-    disease: str
-    location: str          # normalisé vers GeoNames
-    date_start: str        # ISO 8601
-    population: Literal["human", "animal", "vegetal", "unknown"]
-    epi_status: Literal["endemic", "epidemic", "sporadic", "unknown"]
+    disease: str = Field(
+        description="Name of the infectious disease or pathogen as mentioned in the text."
+    )
+    location: str = Field(
+        description="Affected geographic area (country, region or city). Use the most specific "
+                    "level mentioned. If multiple locations, create one EpiEvent per location."
+    )
+    date_start: str = Field(
+        description="Start date of the event in ISO 8601 format (YYYY-MM-DD). Use partial dates "
+                    "(YYYY-MM) if only month is known. Use null if not mentioned."
+    )
+    population: Literal["human", "animal", "vegetal", "unknown"] = Field(
+        description="Affected population type. Default to 'human' unless explicitly stated otherwise."
+    )
+    epi_status: Literal["endemic", "epidemic", "sporadic", "unknown"] = Field(
+        description="Endemic=baseline circulation in the area; epidemic=outbreak above normal "
+                    "threshold or declared outbreak; sporadic=isolated case(s). Use 'unknown' "
+                    "only if the article is genuinely ambiguous."
+    )
+
+class ExtractionResult(BaseModel):
+    events: list[EpiEvent]
 ```
 
-**Normalisation des maladies** : utiliser Wikidata comme pivot multilingue (approche du papier "Multilingual enrichment of disease biomedical ontologies", Bouscarrat et al., LREC 2020 — voir §8.3). Les ressources publiées (`euranova/orphanet_translation`, `euranova/wikidata_property_extraction`) sont réutilisables.
+**Contrainte de grounding** : après extraction, vérifier que chaque valeur `disease` et `location` est un span (quasi-)exact du texte source (fuzzy matching via `difflib` ou substring normalisé). Les valeurs hallucinées non présentes dans le texte sont rejetées ou marquées comme non fiables. Cette étape est critique — les LLMs paraphrasent systématiquement et inventent des entités plausibles non mentionnées.
 
-**Normalisation géographique** : GeoNames (API gratuite).
+#### 5.2.2 Normalisation des maladies
+
+**V1 — Lookup dans la DB multilingue (approche simple)** :
+
+Utiliser les ressources publiées dans "Multilingual enrichment of disease biomedical ontologies" (Bouscarrat et al., LREC 2020) : `euranova/orphanet_translation` et `euranova/wikidata_property_extraction`. Ces ressources fournissent les labels de maladies en plusieurs langues mappés vers des IDs Orphanet/Wikidata canoniques.
+
+Pipeline V1 :
+1. Charger les labels multilingues (EN + FR minimum) depuis les ressources HuggingFace
+2. Normalisation du nom extrait (lowercase, suppression ponctuation)
+3. Lookup exact ou substring dans les labels → `disease_id` (Orphanet/Wikidata QID) + flag `normalized: bool`
+4. Si aucun match : conserver le nom brut, `normalized = False`
+
+La KB stocke `disease_id` quand disponible, `disease` brut sinon. La comparaison de nouveauté utilise `disease_id` en priorité.
+
+**V2 — Similarité sémantique (approche embedding)** :
+
+Encoder tous les labels de maladies avec un modèle médical (ex. BioLORD-2023) → index FAISS. Pour chaque nom de maladie extrait, récupérer le plus proche voisin dans l'espace d'embedding → `disease_id` canonique + `disease_sim ∈ [0, 1]`. Ce score de similarité sera intégré dans le calcul de nouveauté (§5.3). Supporte nativement le multilingue et les variantes orthographiques.
+
+**Normalisation géographique** : GeoNames (API gratuite). **V1 : normalisation au niveau pays uniquement.** Un événement est identifié par `(disease_id, country_code)` dans la KB — toutes les régions d'un même pays sont regroupées sous le même nœud.
+
+> **Questions ouvertes pour V2+ (granularité géographique)** :
+> - Un événement dans une région non encore vue d'un pays connu est-il nouveau ? (ex. dengue en Île-de-France alors que dengue France est dans la KB)
+> - Si on ne dispose que du pays, faut-il considérer que toutes ses sous-régions sont couvertes ?
+> - À quel niveau normaliser par défaut (pays / état / ville) et comment gérer les articles qui mélangent plusieurs niveaux de précision ?
+> - La hiérarchie GeoNames (continent → pays → région → ville) permettrait un scoring gradué : événement dans une sous-région inconnue d'un pays connu → score intermédiaire.
 
 ### 5.3 Base de connaissance (Knowledge Base)
 
 **Structure** : graphe orienté
 
 ```
-Nœuds : {disease_normalized, location_normalized, population}
+Nœuds : {disease_id (Orphanet/Wikidata QID ou nom brut), location_normalized, population}
 Arêtes : {epi_status, date_first_seen, date_last_seen, article_count}
 ```
 
 **Stockage MVP** : SQLite → Neo4j si passage à l'échelle.
 
+**Déduplication / First Story Detection (FSD)** : avant le lookup KB, vérifier si l'article entrant est un doublon d'un article déjà traité. Approche V1 : index FAISS (MiniLM-L6-v2, 384d) sur les articles vus. Si `cosine_sim(article_entrant, plus_proche_voisin) > τ` (ex. τ = 0.85) → marquer comme "doublon probable", réduire le score de nouveauté sans lookup KB complet. Empêche les 10 articles couvrant le même événement d'être scorés comme 10 nouveautés indépendantes.
+
 **Règles de nouveauté** *(valeurs provisoires — à calibrer, voir §10)* :
 
 | Condition | Score nouveauté |
 |---|---|
-| `(disease, location)` absent de la KB | 1.0 |
+| Doublon probable (FSD cosine > τ) | 0.0 – 0.1 |
+| `(disease_id, location)` absent de la KB | 1.0 |
+| `(disease_id, location)` absent **mais** disease_sim > 0.8 avec un connu *(V2)* | 0.7 |
 | `date_last_seen` > 6 mois | 0.9 |
 | `epi_status` différent de l'état connu | 0.8 |
 | Événement connu, statut identique | 0.0 – 0.3 |
+
+> ⚠️ Limite connue de l'approche KB rule-based : rappel estimé à 65-75% (littérature). Les événements impliquant des maladies dont le nom extrait ne matche pas la DB sont traités comme inconnus (score 1.0) — comportement conservateur acceptable pour le MVP. La ligne "disease_sim" (V2) corrigera ce biais.
 
 ### 5.4 Stockage des documents
 
@@ -287,4 +353,8 @@ Ces éléments sont définis provisoirement et devront être revisités avec des
 - [ ] **Scores de nouveauté** par condition (tableau §5.3) — à valider sur données annotées
 - [x] **Choix du modèle LLM** : `qwen2.5:3b` retenu pour MVP (rapide, pas de thinking mode, structured-output fiable). `qwen3.5:9b` incompatible avec l'API OpenAI-compat d'Ollama (thinking mode silencieux). À réévaluer avec accès à l'API native Ollama ou un modèle 7B sans thinking.
 - [ ] **Langue de normalisation** dans la KB (anglais recommandé comme pivot)
+- [ ] **Granularité géographique** : V1 fixée au niveau pays — définir la politique de montée en précision (région/ville) pour V2 et son impact sur le scoring de nouveauté
 - [ ] **Format de la queue** inter-blocs (SQLite vs Redis)
+- [ ] **Seuil FSD** τ pour la déduplication cosine (démarrer à 0.85, calibrer sur corpus réel)
+- [ ] **Couverture DB maladies** : vérifier que `euranova/orphanet_translation` couvre les maladies cibles (zoonoses, maladies tropicales négligées) ; compléter si nécessaire
+- [ ] **Fine-tuning pertinence** : seuil bas selon littérature — 200 exemples annotés (PADI-web) suffisent pour surpasser le zero-shot ; pas besoin d'attendre un dataset complet
