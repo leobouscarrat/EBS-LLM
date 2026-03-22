@@ -25,12 +25,15 @@ An article is RELEVANT if it describes:
 - An outbreak, epidemic, or unusual disease cluster in a specific location
 - A change in the epidemiological status of a known disease (e.g. endemic → epidemic)
 - A zoonotic spillover event or novel pathogen detection
+- A seasonal or global situation report that contains active circulation data for specific
+  countries or regions (e.g. "influenza activity is high in France and Germany this week")
 
 An article is NOT RELEVANT if it is primarily about:
 - Health policy, funding, or governance (without an active outbreak)
 - Vaccine schedules, drug approvals (unless linked to an active event)
 - Chronic non-infectious diseases
-- General public health statistics without an active event
+- Abstract epidemiological statistics with no active event or geographic specificity
+  (e.g. "10-year trend analysis", "historical burden estimates")
 
 Respond with a JSON object containing:
 - "score": float in [0.0, 1.0] — confidence that the article is relevant for EBS

@@ -2,9 +2,9 @@
 
 Measures precision / recall / F1 of the LLM-based relevance scorer using:
 - Positives: recent WHO DON articles (known EBS-relevant)
-- Negatives: curated non-EBS WHO health pages (policy, statistics, guidelines)
+- Negatives: Wikipedia articles on non-infectious health topics
 
-LLM scores are cached to eval/data/scores_cache.csv to avoid re-running Ollama.
+Texts and LLM scores are cached as TSV files in eval/data/ to avoid re-fetching.
 
 Run with:
     uv run marimo edit eval/ebs_eval.py
@@ -31,12 +31,14 @@ def _(mo):
     Evaluates `score_article()` on a labelled set of health articles:
 
     - **Positives** (label=1): recent WHO Disease Outbreak News — all EBS-relevant by definition
-    - **Negatives** (label=0): WHO health pages on policy, statistics, guidelines — not EBS-relevant
+    - **Negatives** (label=0): Wikipedia articles on chronic diseases, health policy, nutrition — not EBS-relevant
 
-    LLM scores are cached in `eval/data/scores_cache.csv`.
+    Texts and LLM scores are cached as TSV in `eval/data/` (TSV avoids comma issues in article text).
     """)
     return
 
+
+# ── 1. Imports ─────────────────────────────────────────────────────────────────
 
 @app.cell
 def _():
@@ -45,6 +47,7 @@ def _():
     import time
     from datetime import datetime, timezone
     from pathlib import Path
+    from urllib.parse import unquote
 
     import httpx
     import pandas as pd
@@ -58,12 +61,13 @@ def _():
     logging.basicConfig(level=logging.WARNING)
 
     DATA_DIR = Path(__file__).parent / "data"
-    SCORE_CACHE = DATA_DIR / "scores_cache.csv"
-    TEXT_CACHE = DATA_DIR / "article_texts.csv"
+    SCORE_CACHE = DATA_DIR / "scores_cache.tsv"
+    TEXT_CACHE = DATA_DIR / "article_texts.tsv"
 
     print("Imports OK")
     return (
         Article,
+        DATA_DIR,
         SCORE_CACHE,
         TEXT_CACHE,
         datetime,
@@ -73,18 +77,20 @@ def _():
         score_article,
         time,
         timezone,
+        unquote,
     )
 
 
+# ── 2. Positive examples — WHO DON articles ────────────────────────────────────
+
 @app.cell
 def _(TEXT_CACHE, fetch_recent, pd):
-    """Fetch recent WHO DON articles via our scraper. Cache texts to CSV."""
+    """Fetch recent WHO DON articles via our scraper. Cache texts to TSV."""
 
-    _N_POSITIVES = 50  # how many DON articles to fetch
+    _N_POSITIVES = 50
 
-    # Load text cache
     if TEXT_CACHE.exists():
-        _text_df = pd.read_csv(TEXT_CACHE)
+        _text_df = pd.read_csv(TEXT_CACHE, sep="\t")
         _positives_cached = _text_df[_text_df["label"] == 1]
     else:
         _positives_cached = pd.DataFrame()
@@ -110,47 +116,59 @@ def _(TEXT_CACHE, fetch_recent, pd):
     return (positives_df,)
 
 
-@app.cell
-def _(TEXT_CACHE, httpx, pd, time):
-    """Fetch curated non-EBS health pages as negatives. Cache to CSV."""
-    import re as _re
+# ── 3. Negative examples — Wikipedia non-EBS health articles ──────────────────
 
-    # WHO pages that are definitively NOT EBS-relevant:
-    # health policy, statistical reports, guidelines, funding news
+@app.cell
+def _(TEXT_CACHE, httpx, pd, time, unquote):
+    """Fetch Wikipedia articles on non-EBS topics via the MediaWiki API.
+
+    Wikipedia returns plain text via the API — no JS rendering or HTML stripping needed.
+    URLs are stable (no date in path). Slugs are URL-decoded before querying the API.
+    """
+
     _NEGATIVE_URLS = [
-        # Global health statistics / reports
-        ("WHO World Health Statistics 2023", "https://www.who.int/news/item/19-05-2023-world-health-statistics-2023"),
-        ("WHO Global TB Report 2023", "https://www.who.int/news/item/07-11-2023-who-releases-2023-global-tuberculosis-report"),
-        ("WHO Mental Health Report 2022", "https://www.who.int/news/item/17-06-2022-who-highlights-urgent-need-to-transform-mental-health-and-mental-health-care"),
-        ("WHO Immunization coverage 2022", "https://www.who.int/news/item/15-07-2022-covid-19-pandemic-fuels-largest-continued-backslide-in-vaccinations-in-three-decades"),
-        ("WHO Global NCD report", "https://www.who.int/news/item/22-09-2023-new-who-report-highlights-significant-surge-in-access-to-essential-noncommunicable-disease-medicines"),
-        # Health policy / governance
-        ("WHO IHR amendment 2024", "https://www.who.int/news/item/01-06-2024-world-health-assembly-agrees-on-targeted-amendments-to-international-health-regulations"),
-        ("WHO 75th anniversary", "https://www.who.int/news/item/07-04-2023-who-marks-75-years-of-improving-health-around-the-world"),
-        ("WHO budget 2024-2025", "https://www.who.int/news/item/27-05-2022-world-health-assembly-approves-who-programme-budget-2022-2023"),
-        ("WHO director election", "https://www.who.int/news/item/24-05-2022-dr-tedros-adhanom-ghebreyesus-re-elected-as-who-director-general"),
-        # Guidelines / drug approvals (not linked to active outbreak)
-        ("WHO prequalification insulin", "https://www.who.int/news/item/25-10-2021-who-prequalifies-first-ever-biosimilar-insulin"),
-        ("WHO updated HIV guidelines", "https://www.who.int/news/item/16-07-2021-who-updates-hiv-guidelines-to-support-better-health-outcomes-for-people-living-with-hiv"),
-        ("WHO salt reduction guide", "https://www.who.int/news/item/05-05-2023-who-releases-first-global-report-on-sodium-intake-reduction"),
-        ("WHO air quality guidelines 2021", "https://www.who.int/news/item/22-09-2021-new-who-global-air-quality-guidelines-aim-to-save-millions-of-lives"),
-        # Chronic disease / non-infectious
-        ("WHO cancer report 2024", "https://www.who.int/news/item/01-02-2024-global-cancer-burden-growing-amidst-mounting-need-for-services"),
-        ("WHO tobacco kills 2023", "https://www.who.int/news/item/31-05-2023-who-highlights-huge-potential-to-save-lives-from-tobacco"),
-        ("WHO obesity trends", "https://www.who.int/news/item/01-03-2024-more-than-1-billion-people-globally-are-now-obese-with-rates-quadrupling-in-adults"),
-        ("WHO diabetes report", "https://www.who.int/news/item/14-11-2023-who-report-finds-that-diabetes-is-on-the-rise"),
-        # Funding / partnerships
-        ("WHO GAVI replenishment", "https://www.who.int/news/item/24-01-2024-gavi-the-vaccine-alliance-secures-usd-9-billion"),
-        ("WHO ACT-A funding gap", "https://www.who.int/news/item/26-01-2022-massive-funding-gap-threatens-global-covid-19-response"),
-        ("WHO global fund results", "https://www.who.int/news/item/07-09-2023-new-global-fund-results-report-shows-continued-progress-fighting-aids-tuberculosis-and-malaria"),
+        # Chronic / non-infectious diseases
+        ("Wikipedia: Diabetes", "https://en.wikipedia.org/wiki/Diabetes"),
+        ("Wikipedia: Cardiovascular disease", "https://en.wikipedia.org/wiki/Cardiovascular_disease"),
+        ("Wikipedia: Cancer", "https://en.wikipedia.org/wiki/Cancer"),
+        ("Wikipedia: Obesity", "https://en.wikipedia.org/wiki/Obesity"),
+        ("Wikipedia: Tobacco smoking", "https://en.wikipedia.org/wiki/Tobacco_smoking"),
+        ("Wikipedia: Mental disorder", "https://en.wikipedia.org/wiki/Mental_disorder"),
+        ("Wikipedia: Alzheimer's disease", "https://en.wikipedia.org/wiki/Alzheimer%27s_disease"),
+        ("Wikipedia: Stroke", "https://en.wikipedia.org/wiki/Stroke"),
+        ("Wikipedia: Asthma", "https://en.wikipedia.org/wiki/Asthma"),
+        ("Wikipedia: Chronic kidney disease", "https://en.wikipedia.org/wiki/Chronic_kidney_disease"),
+        # Health policy / systems
+        ("Wikipedia: Universal health care", "https://en.wikipedia.org/wiki/Universal_health_care"),
+        ("Wikipedia: Health insurance", "https://en.wikipedia.org/wiki/Health_insurance"),
+        ("Wikipedia: Vaccination schedule", "https://en.wikipedia.org/wiki/Vaccination_schedule"),
+        ("Wikipedia: Antimicrobial resistance", "https://en.wikipedia.org/wiki/Antimicrobial_resistance"),
+        ("Wikipedia: Global health", "https://en.wikipedia.org/wiki/Global_health"),
+        # Nutrition / environment (non-infectious)
+        ("Wikipedia: Malnutrition", "https://en.wikipedia.org/wiki/Malnutrition"),
+        ("Wikipedia: Air pollution", "https://en.wikipedia.org/wiki/Air_pollution"),
+        ("Wikipedia: Drinking water", "https://en.wikipedia.org/wiki/Drinking_water"),
+        ("Wikipedia: Food safety", "https://en.wikipedia.org/wiki/Food_safety"),
+        ("Wikipedia: Road traffic injury", "https://en.wikipedia.org/wiki/Road_traffic_injury"),
     ]
 
-    def _strip_html(html: str) -> str:
-        text = _re.sub(r"<[^>]+>", " ", html)
-        return _re.sub(r"\s+", " ", text).strip()[:4000]
+    def _fetch_wikipedia(slug: str, client: httpx.Client) -> str:
+        try:
+            r = client.get(
+                "https://en.wikipedia.org/w/api.php",
+                params={
+                    "action": "query", "titles": unquote(slug), "prop": "extracts",
+                    "explaintext": "1", "exintro": "0", "format": "json",
+                },
+                timeout=20,
+            )
+            pages = r.json().get("query", {}).get("pages", {})
+            return next(iter(pages.values())).get("extract", "")[:4000]
+        except Exception as _e:
+            return f"FETCH_ERROR: {_e}"
 
     if TEXT_CACHE.exists():
-        _text_df = pd.read_csv(TEXT_CACHE)
+        _text_df = pd.read_csv(TEXT_CACHE, sep="\t")
         _negatives_cached = _text_df[_text_df["label"] == 0]
     else:
         _negatives_cached = pd.DataFrame()
@@ -159,18 +177,18 @@ def _(TEXT_CACHE, httpx, pd, time):
         negatives_df = _negatives_cached
         print(f"Loaded {len(negatives_df)} negatives from cache")
     else:
-        print(f"Fetching {len(_NEGATIVE_URLS)} negative examples...")
+        print(f"Fetching {len(_NEGATIVE_URLS)} negatives via Wikipedia API...")
         _rows = []
-        with httpx.Client() as _client:
+        _headers = {"User-Agent": "EBS-LLM-eval/1.0 (research; https://github.com/leobouscarrat/EBS-LLM)"}
+        with httpx.Client(headers=_headers) as _client:
             for _title, _url in _NEGATIVE_URLS:
-                try:
-                    _r = _client.get(_url, timeout=20, follow_redirects=True)
-                    _text = _strip_html(_r.text) if _r.status_code == 200 else f"HTTP_{_r.status_code}"
-                except Exception as _e:
-                    _text = f"FETCH_ERROR: {_e}"
-                _rows.append({"id": _url, "url": _url, "title": _title,
-                               "content": _text, "scraped_at": "", "label": 0, "source": "who_news"})
-                time.sleep(0.3)
+                _slug = _url.split("/wiki/")[-1]
+                _text = _fetch_wikipedia(_slug, _client)
+                _rows.append({
+                    "id": _url, "url": _url, "title": _title,
+                    "content": _text, "scraped_at": "", "label": 0, "source": "wikipedia",
+                })
+                time.sleep(0.2)
         negatives_df = pd.DataFrame(_rows)
         print(f"Fetched {len(negatives_df)} negatives")
 
@@ -178,27 +196,31 @@ def _(TEXT_CACHE, httpx, pd, time):
     return (negatives_df,)
 
 
+# ── 4. Build combined dataset + persist text cache ────────────────────────────
+
 @app.cell
 def _(TEXT_CACHE, negatives_df, pd, positives_df):
     dataset = pd.concat([positives_df, negatives_df], ignore_index=True)
-
-    # Persist text cache
-    dataset.to_csv(TEXT_CACHE, index=False)
+    dataset.to_csv(TEXT_CACHE, sep="\t", index=False)
 
     print(f"Dataset: {len(dataset)} articles  |  positives={dataset['label'].sum()}  negatives={(dataset['label']==0).sum()}")
     dataset[["title", "label", "source"]].head(5)
     return (dataset,)
 
 
+# ── 5. LLM scoring (cached) ────────────────────────────────────────────────────
+
 @app.cell
 def _(Article, SCORE_CACHE, dataset, datetime, pd, score_article, timezone):
-    """Run relevance filter on all articles, caching results to CSV."""
+    """Run relevance filter on all articles, caching results to TSV."""
 
     if SCORE_CACHE.exists():
-        _score_df = pd.read_csv(SCORE_CACHE, index_col="id")
+        _score_df = pd.read_csv(SCORE_CACHE, sep="\t", index_col="id")
         _scored_ids = set(_score_df.index.tolist())
     else:
-        _score_df = pd.DataFrame(columns=["id", "score", "relevant", "justification"]).set_index("id")
+        _score_df = pd.DataFrame(
+            columns=["id", "score", "relevant", "justification"]
+        ).set_index("id")
         _scored_ids = set()
 
     _to_score = dataset[~dataset["id"].isin(_scored_ids)].to_dict("records")
@@ -208,8 +230,10 @@ def _(Article, SCORE_CACHE, dataset, datetime, pd, score_article, timezone):
         _new_scores = []
         for _i, row in enumerate(_to_score):
             if not row.get("content") or str(row["content"]).startswith("FETCH_ERROR"):
-                _new_scores.append({"id": row["id"], "score": float("nan"),
-                                    "relevant": False, "justification": "no content"})
+                _new_scores.append({
+                    "id": row["id"], "score": float("nan"),
+                    "relevant": False, "justification": "no content",
+                })
                 continue
 
             _article = Article(
@@ -221,15 +245,17 @@ def _(Article, SCORE_CACHE, dataset, datetime, pd, score_article, timezone):
                 scraped_at=datetime.now(timezone.utc),
             )
             _result = score_article(_article)
-            _new_scores.append({"id": row["id"], "score": _result.score,
-                                 "relevant": _result.relevant, "justification": _result.justification})
+            _new_scores.append({
+                "id": row["id"], "score": _result.score,
+                "relevant": _result.relevant, "justification": _result.justification,
+            })
 
             if (_i + 1) % 10 == 0:
                 print(f"  Scored {_i+1}/{len(_to_score)}...")
 
         _new_df = pd.DataFrame(_new_scores).set_index("id")
         _score_df = pd.concat([_score_df, _new_df])
-        _score_df.to_csv(SCORE_CACHE)
+        _score_df.to_csv(SCORE_CACHE, sep="\t")
         print(f"Saved {len(_score_df)} scores to cache")
 
     scores = _score_df.copy()
@@ -239,8 +265,10 @@ def _(Article, SCORE_CACHE, dataset, datetime, pd, score_article, timezone):
     return (scores,)
 
 
+# ── 6. Merge scores with labels ───────────────────────────────────────────────
+
 @app.cell
-def _(dataset, scores):
+def _(dataset, pd, scores):
     eval_df = dataset.merge(
         scores[["score", "relevant", "justification"]].reset_index(),
         on="id",
@@ -252,6 +280,8 @@ def _(dataset, scores):
     eval_df[["title", "label", "score"]].head(5)
     return (eval_df,)
 
+
+# ── 7. Score distribution plot ────────────────────────────────────────────────
 
 @app.cell
 def _(eval_df, mo):
@@ -278,6 +308,8 @@ def _(eval_df, mo):
     return (alt,)
 
 
+# ── 8. Metrics at various thresholds ─────────────────────────────────────────
+
 @app.cell
 def _(eval_df, pd):
     def _m(df, t):
@@ -295,8 +327,10 @@ def _(eval_df, pd):
 
     metrics_df = pd.DataFrame([_m(eval_df, t) for t in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]])
     metrics_df
-    return
+    return (metrics_df,)
 
+
+# ── 9. Precision-Recall curve ─────────────────────────────────────────────────
 
 @app.cell
 def _(alt, eval_df, mo, pd):
@@ -328,6 +362,8 @@ def _(alt, eval_df, mo, pd):
     return
 
 
+# ── 10. False negatives (missed positives) ────────────────────────────────────
+
 @app.cell
 def _(eval_df):
     fn_df = eval_df[(eval_df["label"] == 1) & (eval_df["score"] < 0.5)][
@@ -335,8 +371,10 @@ def _(eval_df):
     ].sort_values("score")
     print(f"False negatives (threshold=0.5): {len(fn_df)}")
     fn_df
-    return
+    return (fn_df,)
 
+
+# ── 11. False positives (negatives scored high) ───────────────────────────────
 
 @app.cell
 def _(eval_df):
@@ -345,12 +383,7 @@ def _(eval_df):
     ].sort_values("score", ascending=False)
     print(f"False positives (threshold=0.5): {len(fp_df)}")
     fp_df
-    return
-
-
-@app.cell
-def _():
-    return
+    return (fp_df,)
 
 
 if __name__ == "__main__":
