@@ -22,10 +22,9 @@ thesis_manuscript/*
 # Data / DB (root-level only — does not affect eval/data/)
 /data/
 
-# Evaluation — notebook and LLM scores are versioned
-# Article texts excluded (copyright — scraped from WHO/ProMED)
-# Raw downloaded datasets excluded
-eval/data/article_texts.csv
+# Evaluation — notebook and scores_cache.tsv are versioned
+# Article texts excluded (copyright), raw datasets excluded
+eval/data/article_texts.tsv
 eval/data/eventEpi_idb.csv
 
 # Claude AI files
