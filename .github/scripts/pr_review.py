@@ -53,15 +53,23 @@ def main() -> None:
         api_key=os.environ["GH_MODELS_TOKEN"],
     )
 
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"```diff\n{diff}\n```"},
-        ],
-        temperature=0,
-        max_tokens=1500,
-    )
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": f"```diff\n{diff}\n```"},
+            ],
+            temperature=0,
+            max_tokens=1500,
+        )
+    except Exception as e:
+        print(f"GitHub Models API call failed: {e}")
+        raise SystemExit(1)
+
+    if not response.choices:
+        print("No response from model.")
+        raise SystemExit(1)
 
     print(response.choices[0].message.content)
 
