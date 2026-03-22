@@ -19,11 +19,14 @@ wheels/
 
 thesis_manuscript/*
 
-# Data / DB
-data/
+# Data / DB (root-level only — does not affect eval/data/)
+/data/
 
-# Evaluation notebooks and datasets (exploration only, not versioned)
-eval/
+# Evaluation — notebook and LLM scores are versioned
+# Article texts excluded (copyright — scraped from WHO/ProMED)
+# Raw downloaded datasets excluded
+eval/data/article_texts.csv
+eval/data/eventEpi_idb.csv
 
 # Claude AI files
 .claude/*
