@@ -7,15 +7,16 @@ Inspired by a previous project done a few years ago. The tool monitors open sour
 ## How it works
 
 ```
-[WHO DON] → [Relevance Filter] → [Event Extractor] → [Novelty Scorer] → [results.json]
-              (LLM score)          (LLM structured)     (KB lookup)
+[WHO DON] → [Relevance Filter] → [Event Extractor] → [Normalizer] → [Novelty Scorer] → [results.json]
+              (LLM score)          (LLM structured)    (disease+geo)   (KB lookup)
 ```
 
 1. **Scraper** — fetches recent WHO Disease Outbreak News articles via the official JSON API
 2. **Relevance filter** — LLM scores each article for epidemiological interest (0–1); articles below `interest_threshold` are dropped
 3. **Event extractor** — LLM extracts structured events: `{disease, location, date_start, population, epi_status}`
-4. **Novelty scorer** — compares events against the Knowledge Base (SQLite graph); scores novelty based on whether the `(disease, location, epi_status)` combination is new, changed, or re-emerged after 6+ months
-5. **Final score** — `0.65 × novelty + 0.35 × interest` — results ranked and written to JSON
+4. **Normalizer** — maps raw disease names to canonical Orphanet/Wikidata IDs (multilingual, using resources from [Bouscarrat et al. LREC 2020](https://aclanthology.org/2020.lrec-1.362/)); normalises locations to country-level ISO codes via GeoNames
+5. **Novelty scorer** — compares events against the Knowledge Base (SQLite graph); scores novelty based on whether the `(disease_id, country_code, epi_status)` combination is new, changed, or re-emerged after 6+ months
+6. **Final score** — `0.65 × novelty + 0.35 × interest` — results ranked and written to JSON
 
 ## Requirements
 
