@@ -21,10 +21,10 @@ Inspired by a previous project done a few years ago. The tool monitors open sour
 
 - Python 3.11+
 - [uv](https://github.com/astral-sh/uv)
-- [Ollama](https://ollama.ai) running locally with `qwen3.5:9b` pulled
+- [Ollama](https://ollama.ai) running locally with `qwen2.5:3b` pulled
 
 ```bash
-ollama pull qwen3.5:9b
+ollama pull qwen2.5:3b
 ```
 
 ## Installation
@@ -80,8 +80,8 @@ All tunable parameters are in `src/ebs_llm/config.py`:
 | `alpha` | `0.65` | Weight of novelty in final score (>0.5 = novelty-first) |
 | `interest_threshold` | `0.3` | Min interest score — below this, article is dropped |
 | `kb_expiry_days` | `180` | Days after which a KB arc is considered expired (re-emergence) |
-| `relevance_model` | `qwen3.5:9b` | Ollama model for relevance scoring |
-| `extraction_model` | `qwen3.5:9b` | Ollama model for event extraction |
+| `relevance_model` | `qwen2.5:3b` | Ollama model for relevance scoring |
+| `extraction_model` | `qwen2.5:3b` | Ollama model for event extraction |
 | `db_path` | `data/ebs.db` | SQLite database path |
 
 > All score values are provisional — see `SPEC.md §10` for calibration checklist.
