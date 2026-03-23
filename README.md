@@ -2,7 +2,7 @@
 
 Automated epidemiological Event-Based Surveillance pipeline using open source LLMs.
 
-Inspired by a previous project done a few years ago. The tool monitors open sources (WHO Disease Outbreak News, and others) and ranks articles by a combined novelty × interest score — so small expert teams can focus on what actually matters.
+Inspired by a previous project done a few years ago. The tool monitors open sources (only WHO Disease Outbreak News for now) and ranks articles by a combined novelty × interest score — so small expert teams can focus on what actually matters.
 
 ## How it works
 
