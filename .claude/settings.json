@@ -1,0 +1,44 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run:*)",
+      "Bash(curl -s \"https://www.who.int/emergencies/disease-outbreak-news\")",
+      "Bash(curl -s \"https://www.who.int/csr/don/archive/year/en/\")",
+      "Bash(uv add:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"\nimport sys, json, datetime\ndata = json.load(sys.stdin)\ncmd = data.get('tool_input', {}).get('command', '')\nwith open('/tmp/claude-hook.log', 'a') as f:\n    f.write(f'{datetime.datetime.now()} cmd={cmd[:80]}\\n')\nif 'git commit' not in cmd:\n    sys.exit(0)\nprint(json.dumps({'systemMessage': '### Pre-commit hook OK\\nLe hook fonctionne.'}))\n\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd /home/phd_redux && source /home/lbouscarrat/.local/bin/env && uv run ruff check --fix src/ && uv run ruff format src/"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd /home/phd_redux && source /home/lbouscarrat/.local/bin/env && uv run pytest -x -q 2>&1 | tail -5"
+          }
+        ]
+      }
+    ]
+  }
+}

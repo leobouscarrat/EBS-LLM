@@ -395,6 +395,7 @@ dev = [
     { name = "marimo" },
     { name = "pandas" },
     { name = "pyarrow" },
+    { name = "pytest" },
     { name = "ruff" },
 ]
 
@@ -420,6 +421,7 @@ dev = [
     { name = "marimo", specifier = ">=0.21.1" },
     { name = "pandas", specifier = ">=3.0.1" },
     { name = "pyarrow", specifier = ">=23.0.1" },
+    { name = "pytest", specifier = ">=9.0.2" },
     { name = "ruff", specifier = ">=0.15.7" },
 ]
 
