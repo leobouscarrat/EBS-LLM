@@ -2,30 +2,27 @@
 
 Automated epidemiological Event-Based Surveillance pipeline using open source LLMs.
 
-Inspired by PhD thesis work on the CESPA (French Army health surveillance system). The tool monitors open sources (WHO Disease Outbreak News, and others) and ranks articles by a combined novelty × interest score — so small expert teams can focus on what actually matters.
+Inspired by a previous project done a few years ago. The tool monitors open sources (only WHO Disease Outbreak News for now) and ranks articles by a combined novelty × interest score — so small expert teams can focus on what actually matters.
 
 ## How it works
 
 ```
-[WHO DON] → [Relevance Filter] → [Event Extractor] → [Novelty Scorer] → [results.json]
-              (LLM score)          (LLM structured)     (KB lookup)
+[WHO DON] → [Relevance Filter] → [Event Extractor] → [Normalizer] → [Novelty Scorer] → [results.json]
+              (LLM score)          (LLM structured)    (disease+geo)   (KB lookup)
 ```
 
 1. **Scraper** — fetches recent WHO Disease Outbreak News articles via the official JSON API
 2. **Relevance filter** — LLM scores each article for epidemiological interest (0–1); articles below `interest_threshold` are dropped
 3. **Event extractor** — LLM extracts structured events: `{disease, location, date_start, population, epi_status}`
-4. **Novelty scorer** — compares events against the Knowledge Base (SQLite graph); scores novelty based on whether the `(disease, location, epi_status)` combination is new, changed, or re-emerged after 6+ months
-5. **Final score** — `0.65 × novelty + 0.35 × interest` — results ranked and written to JSON
+4. **Normalizer** — maps raw disease names to canonical Orphanet/Wikidata IDs (multilingual, using resources from [Bouscarrat et al. LREC 2020](https://aclanthology.org/2020.lrec-1.362/)); normalises locations to country-level ISO codes via GeoNames
+5. **Novelty scorer** — compares events against the Knowledge Base (SQLite graph); scores novelty based on whether the `(disease_id, country_code, epi_status)` combination is new, changed, or re-emerged after 6+ months
+6. **Final score** — `0.65 × novelty + 0.35 × interest` — results ranked and written to JSON
 
 ## Requirements
 
 - Python 3.11+
 - [uv](https://github.com/astral-sh/uv)
-- [Ollama](https://ollama.ai) running locally with `qwen3.5:9b` pulled
-
-```bash
-ollama pull qwen3.5:9b
-```
+- [Ollama](https://ollama.ai) running locally with `qwen2.5:3b` pulled
 
 ## Installation
 
@@ -33,6 +30,7 @@ ollama pull qwen3.5:9b
 git clone <repo>
 cd ebs-llm
 uv sync
+ollama pull qwen2.5:3b
 ```
 
 ## Usage
@@ -80,8 +78,8 @@ All tunable parameters are in `src/ebs_llm/config.py`:
 | `alpha` | `0.65` | Weight of novelty in final score (>0.5 = novelty-first) |
 | `interest_threshold` | `0.3` | Min interest score — below this, article is dropped |
 | `kb_expiry_days` | `180` | Days after which a KB arc is considered expired (re-emergence) |
-| `relevance_model` | `qwen3.5:9b` | Ollama model for relevance scoring |
-| `extraction_model` | `qwen3.5:9b` | Ollama model for event extraction |
+| `relevance_model` | `qwen2.5:3b` | Ollama model for relevance scoring |
+| `extraction_model` | `qwen2.5:3b` | Ollama model for event extraction |
 | `db_path` | `data/ebs.db` | SQLite database path |
 
 > All score values are provisional — see `SPEC.md §10` for calibration checklist.
@@ -89,6 +87,7 @@ All tunable parameters are in `src/ebs_llm/config.py`:
 ## Project structure
 
 ```
+literature/             # Contains markdown document about literature
 src/ebs_llm/
 ├── config.py           # centralised configuration
 ├── models.py           # Pydantic models (Article, EpiEvent, ...)
