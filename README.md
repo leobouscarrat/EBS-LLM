@@ -87,6 +87,7 @@ All tunable parameters are in `src/ebs_llm/config.py`:
 ## Project structure
 
 ```
+literature/             # Contains markdown document about literature
 src/ebs_llm/
 ├── config.py           # centralised configuration
 ├── models.py           # Pydantic models (Article, EpiEvent, ...)
