@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd /home/phd_redux && source /home/lbouscarrat/.local/bin/env && uv run ruff check --fix src/ && uv run ruff format src/"
+            "command": "uv run ruff check --fix src/ && uv run ruff format src/"
           }
         ]
       }
@@ -35,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd /home/phd_redux && source /home/lbouscarrat/.local/bin/env && uv run pytest -x -q 2>&1 | tail -5"
+            "command": "uv run pytest -x -q 2>&1 | tail -5"
           }
         ]
       }
