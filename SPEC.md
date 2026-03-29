@@ -201,7 +201,7 @@ class EpiEvent(BaseModel):
     population: Literal["human", "animal", "vegetal", "unknown"] = Field(
         description="Affected population type. Default to 'human' unless explicitly stated otherwise."
     )
-    epi_status: Literal["endemic", "epidemic", "sporadic", "unknown"] = Field(
+    epi_status: Literal["endemic", "epidemic_rising", "epidemic_falling", "sporadic", "unknown"] = Field(
         description="Endemic=baseline circulation in the area; epidemic=outbreak above normal "
                     "threshold or declared outbreak; sporadic=isolated case(s). Use 'unknown' "
                     "only if the article is genuinely ambiguous."
@@ -215,23 +215,49 @@ class ExtractionResult(BaseModel):
 
 #### 5.2.2 Normalisation des maladies
 
-**V1 — Lookup dans la DB multilingue (approche simple)** :
+**V1 — Lookup dans Human Disease Ontology (DOID)** :
 
-Utiliser les ressources publiées dans "Multilingual enrichment of disease biomedical ontologies" (Bouscarrat et al., LREC 2020) : `euranova/orphanet_translation` et `euranova/wikidata_property_extraction`. Ces ressources fournissent les labels de maladies en plusieurs langues mappés vers des IDs Orphanet/Wikidata canoniques.
+Les ressources de Bouscarrat et al. (LREC 2020) étaient envisagées initialement, mais nous avons opté pour **DOID** (`doid.obo`, OBO Foundry) qui offre une couverture directement accessible et plus large pour les maladies infectieuses. Chargement via `obonet`, cache local dans `data/doid.obo`.
 
 Pipeline V1 :
-1. Charger les labels multilingues (EN + FR minimum) depuis les ressources HuggingFace
-2. Normalisation du nom extrait (lowercase, suppression ponctuation)
-3. Lookup exact ou substring dans les labels → `disease_id` (Orphanet/Wikidata QID) + flag `normalized: bool`
-4. Si aucun match : conserver le nom brut, `normalized = False`
+1. Charger `doid.obo` (téléchargé depuis `purl.obolibrary.org/obo/doid.obo` si absent, ~30 MB)
+2. Construire un dict `{label_lowercase: DOID_id}` incluant noms et synonymes + overrides manuels pour les noms WHO DON courants
+3. Lookup exact ou substring → `disease_id` (DOID, ex. `"DOID:12205"`) + flag `normalized: bool`
+4. Si aucun match : `disease_id = None`, `normalized = False`
 
 La KB stocke `disease_id` quand disponible, `disease` brut sinon. La comparaison de nouveauté utilise `disease_id` en priorité.
 
-**V2 — Similarité sémantique (approche embedding)** :
+Limites V1 identifiées par diagnostic (`scripts/check_doid_overrides.py`) :
+- **Multilingue absent** : DOID et les overrides sont exclusivement en anglais ; noms en français/espagnol/arabe non résolus
+- **Mauvais ID via substring** : `"nipah"` → DOID:0050192 (pas DOID:0050175), `"plague"` → DOID:3482, `"anthrax"` → DOID:0050059
+- **Overrides redondants** : 23 noms trouvés en exact match par le lookup OBO (maintenus pour robustesse aux changements de version)
+- **Seul introuvable** : `"h5n1"` — absent du fichier OBO, nécessite un override
+
+**V2a — Multilingue via Wikidata/Orphanet** :
+
+Les ressources de Bouscarrat et al. (LREC 2020) couvrent Orphanet + DOID en 9+ langues :
+- `euranova/wikidata_property_extraction` — extraction des propriétés Wikidata (labels multilingues)
+- `euranova/orphanet_translation` — traductions Orphanet des noms de maladies
+
+Pipeline V2a : construire un dict `{nom_langue: DOID_id}` fusionnant DOID OBO + Orphanet translations → résolution directe des noms français, espagnols, arabes sans traduction préalable.
+
+**V2b — Similarité sémantique (approche embedding)** :
 
 Encoder tous les labels de maladies avec un modèle médical (ex. BioLORD-2023) → index FAISS. Pour chaque nom de maladie extrait, récupérer le plus proche voisin dans l'espace d'embedding → `disease_id` canonique + `disease_sim ∈ [0, 1]`. Ce score de similarité sera intégré dans le calcul de nouveauté (§5.3). Supporte nativement le multilingue et les variantes orthographiques.
 
-**Normalisation géographique** : GeoNames (API gratuite). **V1 : normalisation au niveau pays uniquement.** Un événement est identifié par `(disease_id, country_code)` dans la KB — toutes les régions d'un même pays sont regroupées sous le même nœud.
+**Normalisation géographique** : `pycountry` (fuzzy search, pas d'API externe). **V1 : normalisation au niveau pays uniquement.** Un événement est identifié par `(disease_id, country_code)` dans la KB — toutes les régions d'un même pays sont regroupées sous le même nœud.
+
+Limites V1 identifiées par diagnostic (`scripts/check_geo_normalizer.py`, 36 cas WHO DON réels) :
+- **Multilingue** : noms français et espagnols non résolus (ex. `"Allemagne"`, `"États-Unis"` → None)
+- **Villes** : résolution partielle — Kinshasa/Lagos/Nairobi/Dakar trouvés, Wuhan/Riyadh/Karachi non
+- **Régions** : North Kivu, Équateur (province DRC), Hejaz non résolus
+- **Bugs pycountry** : `"Republic of Korea"` → KP (Corée du Nord) ; `"Iran (Islamic Republic of)"` → None
+
+**V2 — Normalisation géographique étendue** :
+- `country-converter` (coco) pour les noms de pays multilingues (~2 MB, offline)
+- `geonamescache` pour la résolution ville → pays (~5 MB, offline, ~5000 villes majeures)
+- Table d'overrides manuelle pour les régions WHO DON fréquentes (North Kivu, provinces DRC, etc.)
+- Correctif des bugs pycountry (noms ONU formels, parenthèses)
 
 > **Questions ouvertes pour V2+ (granularité géographique)** :
 > - Un événement dans une région non encore vue d'un pays connu est-il nouveau ? (ex. dengue en Île-de-France alors que dengue France est dans la KB)
@@ -353,8 +379,9 @@ Ces éléments sont définis provisoirement et devront être revisités avec des
 - [ ] **Scores de nouveauté** par condition (tableau §5.3) — à valider sur données annotées
 - [x] **Choix du modèle LLM** : `qwen2.5:3b` retenu pour MVP (rapide, pas de thinking mode, structured-output fiable). `qwen3.5:9b` incompatible avec l'API OpenAI-compat d'Ollama (thinking mode silencieux). À réévaluer avec accès à l'API native Ollama ou un modèle 7B sans thinking.
 - [ ] **Langue de normalisation** dans la KB (anglais recommandé comme pivot)
-- [ ] **Granularité géographique** : V1 fixée au niveau pays — définir la politique de montée en précision (région/ville) pour V2 et son impact sur le scoring de nouveauté
+- [ ] **Granularité géographique V2** : `country-converter` (multilingue) + `geonamescache` (villes) + overrides régions WHO DON fréquentes — voir §5.2.2 pour la liste des gaps identifiés. Les overrides manuels actuels ne sont pas scalables — la V2 doit s'en affranchir.
+- [ ] **Prompt extraction V2** : reformuler la contrainte `location` pour gérer nativement les zones continentales résiduelles (`"Europe"`, `"Pacific"`) et les sous-régions non inférées (`"Jinka town, South Ethiopia Regional State, Ethiopia"`). Le prompt V1 a déjà amélioré le split multi-pays et l'inférence ville → pays mais reste limité sur qwen2.5:3b.
 - [ ] **Format de la queue** inter-blocs (SQLite vs Redis)
 - [ ] **Seuil FSD** τ pour la déduplication cosine (démarrer à 0.85, calibrer sur corpus réel)
-- [ ] **Couverture DB maladies** : vérifier que `euranova/orphanet_translation` couvre les maladies cibles (zoonoses, maladies tropicales négligées) ; compléter si nécessaire
+- [ ] **Normalisation maladies multilingue V2a** : intégrer `euranova/orphanet_translation` + `euranova/wikidata_property_extraction` pour couvrir FR/ES/AR — vérifier couverture sur zoonoses et maladies tropicales négligées avant d'activer
 - [ ] **Fine-tuning pertinence** : seuil bas selon littérature — 200 exemples annotés (PADI-web) suffisent pour surpasser le zero-shot ; pas besoin d'attendre un dataset complet

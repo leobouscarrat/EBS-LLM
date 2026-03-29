@@ -42,7 +42,10 @@ Population = Literal["human", "animal", "vegetal", "unknown"]
 
 
 class EpiEvent(BaseModel):
-    """Structured epidemiological event extracted from an article (MVP fields)."""
+    """Structured epidemiological event extracted from an article (MVP fields).
+
+    This is the schema the LLM sees — keep it free of post-processing fields.
+    """
 
     disease: str = Field(description="Primary disease or pathogen (normalised, English)")
     location: str = Field(description="Country or region (normalised, English)")
@@ -51,6 +54,13 @@ class EpiEvent(BaseModel):
     )
     population: Population = Field(default="human")
     epi_status: EpiStatus = Field(default="unknown")
+
+
+class NormalizedEpiEvent(EpiEvent):
+    """EpiEvent enriched with normalizer outputs (populated after extraction)."""
+
+    disease_id: str | None = None
+    country_code: str | None = None
 
 
 # ── Relevance filter output ───────────────────────────────────────────────────

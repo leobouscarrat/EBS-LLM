@@ -26,7 +26,9 @@ An event is a distinct combination of (disease, location, epi_status).
 
 Rules:
 - disease: canonical English name of the pathogen or disease (e.g. "Nipah virus", "dengue", "mpox")
-- location: most specific geographic entity mentioned (country preferred; region if country unknown)
+- location: ISO country name ONLY (e.g. "France", "Democratic Republic of the Congo", "Bangladesh").
+  If only a city or sub-national region is mentioned, infer the country (e.g. "West Bengal" → "India").
+  Never use city names, province names, or multi-country zones ("Africa", "Americas", "global") as location.
 - date_start: earliest date mentioned for this event in ISO 8601 format (YYYY-MM-DD);
   use the article publication date if no event date is specified
 - population: "human", "animal", "vegetal", or "unknown"
@@ -37,7 +39,8 @@ Rules:
     "endemic"           — disease is regularly present in that location
     "unknown"           — insufficient information
 
-If multiple countries are affected by the same disease, create one event per country.
+IMPORTANT: If the article mentions multiple countries, create ONE event per country.
+Example: "Rift Valley fever in Mauritania and Senegal" → two events, one with location="Mauritania", one with location="Senegal".
 If the article is not about an infectious disease event, return an empty list.
 """
 

@@ -20,6 +20,8 @@ dependencies = [
     # Utilities
     "python-dateutil>=2.9",
     "tenacity>=8.3",
+    "obonet>=1.1.1",
+    "pycountry>=26.2.16",
 ]
 
 [project.optional-dependencies]
