@@ -22,6 +22,9 @@ dependencies = [
     "tenacity>=8.3",
     "obonet>=1.1.1",
     "pycountry>=26.2.16",
+    # FSD / deduplication
+    "sentence-transformers>=2.7",
+    "faiss-cpu>=1.8",
 ]
 
 [project.optional-dependencies]

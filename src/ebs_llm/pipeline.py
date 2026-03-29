@@ -15,10 +15,11 @@ from .extractor.event import extract_events
 from .extractor.grounding import is_grounded
 from .extractor.normalizer.disease import normalize_disease
 from .extractor.normalizer.geo import normalize_location
+from .novelty.fsd import get_fsd_index
 from .novelty.scorer import article_novelty_score, final_score, update_kb
 from .queue import init_queue
 from .relevance.filter import score_article
-from .schemas import Article, NormalizedEpiEvent
+from .schemas import Article, NormalizedEpiEvent, NoveltyResult
 from .scraper.who_don import fetch_recent
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -94,6 +95,8 @@ def run(n: int = 20, output: str = "data/results.json") -> None:
     init_queue()
     Path(output).parent.mkdir(parents=True, exist_ok=True)
 
+    fsd = get_fsd_index()
+
     logger.info("=== EBS-LLM pipeline starting ===")
     logger.info("Fetching %d recent WHO DON articles...", n)
     articles = fetch_recent(n=n)
@@ -137,8 +140,20 @@ def run(n: int = 20, output: str = "data/results.json") -> None:
             )
         events = normalized_events
 
-        # Step 3: novelty scoring
-        novelty = article_novelty_score(events)
+        # Step 3: novelty scoring — FSD duplicate check first
+        is_dup, sim, nearest_url = fsd.search(source_text, config.fsd_threshold)
+        if is_dup:
+            novelty = NoveltyResult(
+                score=0.05,
+                reason=(
+                    f"Near-duplicate article (cosine={sim:.2f} ≥ {config.fsd_threshold})"
+                    f" of: {nearest_url}"
+                ),
+            )
+            logger.info("  DUPLICATE (cosine=%.2f) — KB lookup skipped", sim)
+        else:
+            novelty = article_novelty_score(events)
+
         score_fin = final_score(score_interest=rel.score, score_novelty=novelty.score)
 
         logger.info(
@@ -155,8 +170,11 @@ def run(n: int = 20, output: str = "data/results.json") -> None:
             if article_id and events:
                 _save_events(conn, article_id, events)
 
-        if events:
+        if events and not is_dup:
             update_kb(events)
+
+        # Add article to FSD index (after scoring, so re-runs detect this article as duplicate)
+        fsd.add(source_text, article.url)
 
         results.append(
             {

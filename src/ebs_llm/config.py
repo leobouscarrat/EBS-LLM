@@ -31,6 +31,12 @@ class Config(BaseModel):
     relevance_model: str = "qwen2.5:3b"
     extraction_model: str = "qwen2.5:3b"
 
+    # ── FSD (First Story Detection) ───────────────────────────────────────────
+    # Cosine similarity threshold above which an article is flagged as a duplicate
+    fsd_threshold: float = 0.85
+    # Path to the persisted FAISS index (created automatically on first run)
+    fsd_index_path: str = "data/fsd.index"
+
     # ── Database ──────────────────────────────────────────────────────────────
     db_path: str = "data/ebs.db"
 
