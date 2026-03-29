@@ -333,9 +333,10 @@ kb_edges(id, disease, location, population, epi_status,
 - [ ] KB SQLite + règles de nouveauté
 - [ ] Système de queue simple entre les blocs
 - [ ] Output : fichier JSON/CSV des articles classés par score final
+- [ ] Interface web minimale d'affichage des résultats récents (lecture seule)
 
 ### Hors scope V1 (V2+)
-- Interface utilisateur web
+- Interface utilisateur web avancée (filtres, annotations, alertes)
 - Scraper ProMED (accès API à obtenir)
 - Sources additionnelles (MedISys, PADI-web, CIDRAP…)
 - Pré-population de la KB avec données historiques
