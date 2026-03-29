@@ -12,7 +12,7 @@ from pathlib import Path
 from .config import config
 from .db import get_connection, init_db
 from .extractor.event import extract_events
-from .models import Article, EpiEvent, NormalizedEpiEvent
+from .models import Article, NormalizedEpiEvent
 from .normalizer.disease import normalize_disease
 from .normalizer.geo import normalize_location
 from .novelty.scorer import article_novelty_score, final_score, update_kb
