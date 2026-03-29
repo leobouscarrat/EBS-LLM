@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 
 from ..config import config
 from ..db import get_connection
-from ..models import EpiEvent, NoveltyResult
+from ..schemas import EpiEvent, NoveltyResult
 
 logger = logging.getLogger(__name__)
 

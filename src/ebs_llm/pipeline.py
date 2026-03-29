@@ -12,12 +12,13 @@ from pathlib import Path
 from .config import config
 from .db import get_connection, init_db
 from .extractor.event import extract_events
-from .models import Article, NormalizedEpiEvent
-from .normalizer.disease import normalize_disease
-from .normalizer.geo import normalize_location
+from .extractor.grounding import is_grounded
+from .extractor.normalizer.disease import normalize_disease
+from .extractor.normalizer.geo import normalize_location
 from .novelty.scorer import article_novelty_score, final_score, update_kb
 from .queue import init_queue
 from .relevance.filter import score_article
+from .schemas import Article, NormalizedEpiEvent
 from .scraper.who_don import fetch_recent
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -113,12 +114,26 @@ def run(n: int = 20, output: str = "data/results.json") -> None:
         events = extract_events(article)
 
         # Step 2b: normalize disease names and locations
+        # Step 2c: grounding check — flag values not present in source text
+        source_text = article.title + " " + article.content[:3000]
         normalized_events: list[NormalizedEpiEvent] = []
         for event in events:
             disease_id, _ = normalize_disease(event.disease)
             country_code, _ = normalize_location(event.location)
+            disease_grounded = is_grounded(event.disease, source_text)
+            location_grounded = is_grounded(event.location, source_text)
+            if not disease_grounded:
+                logger.warning("  Ungrounded disease: %r (not found in source text)", event.disease)
+            if not location_grounded:
+                logger.warning("  Ungrounded location: %r (not found in source text)", event.location)
             normalized_events.append(
-                NormalizedEpiEvent(**event.model_dump(), disease_id=disease_id, country_code=country_code)
+                NormalizedEpiEvent(
+                    **event.model_dump(),
+                    disease_id=disease_id,
+                    country_code=country_code,
+                    disease_grounded=disease_grounded,
+                    location_grounded=location_grounded,
+                )
             )
         events = normalized_events
 

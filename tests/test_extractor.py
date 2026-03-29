@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ebs_llm.extractor.event import ExtractionResult, extract_events
-from ebs_llm.models import Article, EpiEvent
+from ebs_llm.schemas import Article, EpiEvent
 
 
 def make_article(**kwargs) -> Article:

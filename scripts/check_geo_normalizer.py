@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from ebs_llm.normalizer.geo import normalize_location
+from ebs_llm.extractor.normalizer.geo import normalize_location
 
 # (input, expected_iso2, label)
 CASES = [

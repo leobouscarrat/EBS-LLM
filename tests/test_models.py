@@ -1,6 +1,6 @@
 """Tests for Pydantic models."""
 
-from ebs_llm.models import Article, EpiEvent, RelevanceResult
+from ebs_llm.schemas import Article, EpiEvent, RelevanceResult
 
 
 def test_article_defaults():

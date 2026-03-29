@@ -12,7 +12,7 @@ import instructor
 from openai import OpenAI
 
 from ..config import config
-from ..models import Article, RelevanceResult
+from ..schemas import Article, RelevanceResult
 
 logger = logging.getLogger(__name__)
 

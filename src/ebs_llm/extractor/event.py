@@ -14,7 +14,7 @@ from openai import OpenAI
 from pydantic import BaseModel, Field
 
 from ..config import config
-from ..models import Article, EpiEvent
+from ..schemas import Article, EpiEvent
 
 logger = logging.getLogger(__name__)
 

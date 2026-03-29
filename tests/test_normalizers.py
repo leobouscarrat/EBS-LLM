@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 import pytest
 
-from ebs_llm.normalizer.disease import normalize_disease
-from ebs_llm.normalizer.geo import normalize_location
+from ebs_llm.extractor.normalizer.disease import normalize_disease
+from ebs_llm.extractor.normalizer.geo import normalize_location
 
 
 # ── Disease normalizer ────────────────────────────────────────────────────────
@@ -45,7 +45,7 @@ class TestDiseaseNormalizer:
 
     def test_unknown_disease_returns_none(self):
         # Patch _get_lookup to return empty dict so we only test override path
-        with patch("ebs_llm.normalizer.disease._get_lookup", return_value={}):
+        with patch("ebs_llm.extractor.normalizer.disease._get_lookup", return_value={}):
             disease_id, normalized = normalize_disease("some_completely_unknown_pathogen_xyz")
         assert disease_id is None
         assert normalized is False
@@ -120,21 +120,21 @@ class TestGeoNormalizer:
 
 class TestNormalizedEpiEvent:
     def test_epi_event_has_no_normalizer_fields(self):
-        from ebs_llm.models import EpiEvent
+        from ebs_llm.schemas import EpiEvent
 
         e = EpiEvent(disease="dengue", location="Brazil", date_start="2026-01-01")
         assert not hasattr(e, "disease_id")
         assert not hasattr(e, "country_code")
 
     def test_normalized_event_defaults_none(self):
-        from ebs_llm.models import NormalizedEpiEvent
+        from ebs_llm.schemas import NormalizedEpiEvent
 
         e = NormalizedEpiEvent(disease="dengue", location="Brazil", date_start="2026-01-01")
         assert e.disease_id is None
         assert e.country_code is None
 
     def test_normalized_event_can_be_set(self):
-        from ebs_llm.models import NormalizedEpiEvent
+        from ebs_llm.schemas import NormalizedEpiEvent
 
         e = NormalizedEpiEvent(
             disease="dengue",
