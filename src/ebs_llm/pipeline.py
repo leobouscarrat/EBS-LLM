@@ -12,7 +12,9 @@ from pathlib import Path
 from .config import config
 from .db import get_connection, init_db
 from .extractor.event import extract_events
-from .models import Article
+from .models import Article, EpiEvent, NormalizedEpiEvent
+from .normalizer.disease import normalize_disease
+from .normalizer.geo import normalize_location
 from .novelty.scorer import article_novelty_score, final_score, update_kb
 from .queue import init_queue
 from .relevance.filter import score_article
@@ -109,6 +111,16 @@ def run(n: int = 20, output: str = "data/results.json") -> None:
 
         # Step 2: event extraction
         events = extract_events(article)
+
+        # Step 2b: normalize disease names and locations
+        normalized_events: list[NormalizedEpiEvent] = []
+        for event in events:
+            disease_id, _ = normalize_disease(event.disease)
+            country_code, _ = normalize_location(event.location)
+            normalized_events.append(
+                NormalizedEpiEvent(**event.model_dump(), disease_id=disease_id, country_code=country_code)
+            )
+        events = normalized_events
 
         # Step 3: novelty scoring
         novelty = article_novelty_score(events)

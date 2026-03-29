@@ -201,7 +201,7 @@ class EpiEvent(BaseModel):
     population: Literal["human", "animal", "vegetal", "unknown"] = Field(
         description="Affected population type. Default to 'human' unless explicitly stated otherwise."
     )
-    epi_status: Literal["endemic", "epidemic", "sporadic", "unknown"] = Field(
+    epi_status: Literal["endemic", "epidemic_rising", "epidemic_falling", "sporadic", "unknown"] = Field(
         description="Endemic=baseline circulation in the area; epidemic=outbreak above normal "
                     "threshold or declared outbreak; sporadic=isolated case(s). Use 'unknown' "
                     "only if the article is genuinely ambiguous."
@@ -215,15 +215,15 @@ class ExtractionResult(BaseModel):
 
 #### 5.2.2 Normalisation des maladies
 
-**V1 — Lookup dans la DB multilingue (approche simple)** :
+**V1 — Lookup dans Human Disease Ontology (DOID)** :
 
-Utiliser les ressources publiées dans "Multilingual enrichment of disease biomedical ontologies" (Bouscarrat et al., LREC 2020) : `euranova/orphanet_translation` et `euranova/wikidata_property_extraction`. Ces ressources fournissent les labels de maladies en plusieurs langues mappés vers des IDs Orphanet/Wikidata canoniques.
+Les ressources de Bouscarrat et al. (LREC 2020) étaient envisagées initialement, mais nous avons opté pour **DOID** (`doid.obo`, OBO Foundry) qui offre une couverture directement accessible et plus large pour les maladies infectieuses. Chargement via `obonet`, cache local dans `data/doid.obo`.
 
 Pipeline V1 :
-1. Charger les labels multilingues (EN + FR minimum) depuis les ressources HuggingFace
-2. Normalisation du nom extrait (lowercase, suppression ponctuation)
-3. Lookup exact ou substring dans les labels → `disease_id` (Orphanet/Wikidata QID) + flag `normalized: bool`
-4. Si aucun match : conserver le nom brut, `normalized = False`
+1. Charger `doid.obo` (téléchargé depuis `purl.obolibrary.org/obo/doid.obo` si absent, ~30 MB)
+2. Construire un dict `{label_lowercase: DOID_id}` incluant noms et synonymes + overrides manuels pour les noms WHO DON courants
+3. Lookup exact ou substring → `disease_id` (DOID, ex. `"DOID:12205"`) + flag `normalized: bool`
+4. Si aucun match : `disease_id = None`, `normalized = False`
 
 La KB stocke `disease_id` quand disponible, `disease` brut sinon. La comparaison de nouveauté utilise `disease_id` en priorité.
 
@@ -231,7 +231,7 @@ La KB stocke `disease_id` quand disponible, `disease` brut sinon. La comparaison
 
 Encoder tous les labels de maladies avec un modèle médical (ex. BioLORD-2023) → index FAISS. Pour chaque nom de maladie extrait, récupérer le plus proche voisin dans l'espace d'embedding → `disease_id` canonique + `disease_sim ∈ [0, 1]`. Ce score de similarité sera intégré dans le calcul de nouveauté (§5.3). Supporte nativement le multilingue et les variantes orthographiques.
 
-**Normalisation géographique** : GeoNames (API gratuite). **V1 : normalisation au niveau pays uniquement.** Un événement est identifié par `(disease_id, country_code)` dans la KB — toutes les régions d'un même pays sont regroupées sous le même nœud.
+**Normalisation géographique** : `pycountry` (fuzzy search, pas d'API externe). **V1 : normalisation au niveau pays uniquement.** Un événement est identifié par `(disease_id, country_code)` dans la KB — toutes les régions d'un même pays sont regroupées sous le même nœud.
 
 > **Questions ouvertes pour V2+ (granularité géographique)** :
 > - Un événement dans une région non encore vue d'un pays connu est-il nouveau ? (ex. dengue en Île-de-France alors que dengue France est dans la KB)
