@@ -107,6 +107,19 @@ def test_urls_preserved_after_reload(tmp_path):
         assert idx2._urls == ["https://example.com/1", "https://example.com/2"]
 
 
+def test_add_same_text_twice_no_crash(fsd):
+    """Adding the same text twice must not raise; search still finds a duplicate."""
+    text = "Ebola outbreak declared in DRC."
+    fsd.add(text, "https://example.com/v1")
+    fsd.add(text, "https://example.com/v2")  # second add — same vector
+    assert fsd._index.ntotal == 2
+    is_dup, sim, url = fsd.search(text, threshold=0.85)
+    assert is_dup is True
+    assert sim > 0.99
+    # FAISS returns the first hit; with two identical vectors index 0 wins
+    assert url == "https://example.com/v1"
+
+
 def test_corrupt_index_starts_fresh(tmp_path):
     index_path = tmp_path / "test.index"
     index_path.write_bytes(b"not a valid faiss index")
