@@ -23,13 +23,31 @@ logger = logging.getLogger(__name__)
 # ── KB read/write ─────────────────────────────────────────────────────────────
 
 
+def _kb_keys(event: EpiEvent) -> tuple[str, str]:
+    """Return (disease_key, location_key) for KB lookup.
+
+    Uses normalised identifiers when available (disease_id, country_code),
+    falling back to lowercase raw strings so that un-normalised events
+    are still comparable across runs.
+
+    Args:
+        event: An ``EpiEvent`` or ``NormalizedEpiEvent``.
+
+    Returns:
+        A 2-tuple of strings used as keys in ``kb_edges``.
+    """
+    disease_key = getattr(event, "disease_id", None) or event.disease.lower()
+    location_key = getattr(event, "country_code", None) or event.location.lower()
+    return disease_key, location_key
+
+
 def _get_kb_edge(conn, disease: str, location: str, population: str) -> dict | None:
     """Fetch a KB arc from the database.
 
     Args:
         conn: Open SQLite connection.
-        disease: Disease name (case-insensitive).
-        location: Location name (case-insensitive).
+        disease: Disease key (disease_id or lowercased name).
+        location: Location key (country_code or lowercased name).
         population: Population type ("human", "animal", "vegetal", "unknown").
 
     Returns:
@@ -38,7 +56,7 @@ def _get_kb_edge(conn, disease: str, location: str, population: str) -> dict | N
     """
     row = conn.execute(
         "SELECT * FROM kb_edges WHERE disease=? AND location=? AND population=?",
-        (disease.lower(), location.lower(), population),
+        (disease, location, population),
     ).fetchone()
     return dict(row) if row else None
 
@@ -55,33 +73,21 @@ def _upsert_kb_edge(conn, event: EpiEvent, now: str) -> None:
         event: The epidemiological event to persist.
         now: ISO 8601 timestamp string for this update.
     """
-    existing = _get_kb_edge(conn, event.disease, event.location, event.population)
+    disease_key, location_key = _kb_keys(event)
+    existing = _get_kb_edge(conn, disease_key, location_key, event.population)
     if existing:
         conn.execute(
             """UPDATE kb_edges
                SET epi_status=?, last_seen=?, article_count=article_count+1
                WHERE disease=? AND location=? AND population=?""",
-            (
-                event.epi_status,
-                now,
-                event.disease.lower(),
-                event.location.lower(),
-                event.population,
-            ),
+            (event.epi_status, now, disease_key, location_key, event.population),
         )
     else:
         conn.execute(
             """INSERT INTO kb_edges (disease, location, population, epi_status,
                first_seen, last_seen, article_count)
                VALUES (?, ?, ?, ?, ?, ?, 1)""",
-            (
-                event.disease.lower(),
-                event.location.lower(),
-                event.population,
-                event.epi_status,
-                now,
-                now,
-            ),
+            (disease_key, location_key, event.population, event.epi_status, now, now),
         )
 
 
@@ -106,8 +112,9 @@ def score_event(event: EpiEvent, db_path: str | None = None) -> NoveltyResult:
     Returns:
         NoveltyResult with score ∈ [0, 1] and a human-readable reason string.
     """
+    disease_key, location_key = _kb_keys(event)
     with get_connection(db_path) as conn:
-        edge = _get_kb_edge(conn, event.disease, event.location, event.population)
+        edge = _get_kb_edge(conn, disease_key, location_key, event.population)
 
     if edge is None:
         return NoveltyResult(

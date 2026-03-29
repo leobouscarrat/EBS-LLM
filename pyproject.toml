@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "Léo Bouscarrat", email = "leo.bouscarrat@gmail.com" }
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.13"
 dependencies = [
     # HTTP & scraping
     "httpx>=0.27",
@@ -25,6 +25,8 @@ dependencies = [
     # FSD / deduplication
     "sentence-transformers>=2.7",
     "faiss-cpu>=1.8",
+    "streamlit>=1.40.0",
+    "plotly>=6.6.0",
 ]
 
 [project.optional-dependencies]
@@ -35,7 +37,8 @@ dev = [
 ]
 
 [project.scripts]
-ebs-run = "ebs_llm.pipeline:run"
+ebs-run = "ebs_llm.pipeline:main"
+ebs-web = "ebs_llm.web:main"
 
 [build-system]
 requires = ["uv_build>=0.10.9,<0.11.0"]
@@ -43,7 +46,9 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-asyncio_mode = "auto"
+filterwarnings = [
+    "ignore:builtin type Swig.*has no __module__:DeprecationWarning",
+]
 
 [tool.ruff]
 line-length = 100
@@ -64,4 +69,11 @@ dev = [
     "pyarrow>=23.0.1",
     "pytest>=9.0.2",
     "ruff>=0.15.7",
+]
+
+[tool.uv]
+environments = ["python_version >= '3.11' and python_version < '3.13'"]
+override-dependencies = [
+    # streamlit metadata still declares pandas<3 but works fine with pandas 3.x in practice
+    "pandas>=3.0.1",
 ]
