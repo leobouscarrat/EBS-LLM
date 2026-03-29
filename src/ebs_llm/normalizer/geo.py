@@ -16,6 +16,7 @@ _OVERRIDES: dict[str, str] = {
     "democratic republic of the congo": "CD",
     "congo-kinshasa": "CD",
     "republic of the congo": "CG",
+    "republic of congo": "CG",
     "congo-brazzaville": "CG",
     "ivory coast": "CI",
     "côte d'ivoire": "CI",
