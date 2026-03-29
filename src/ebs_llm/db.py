@@ -3,10 +3,13 @@
 Tables: articles, events, kb_edges (see SPEC §5.4).
 """
 
+import logging
 import sqlite3
 from pathlib import Path
 
 from .config import config
+
+logger = logging.getLogger(__name__)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS articles (
@@ -88,6 +91,7 @@ def _migrate(conn) -> None:
     for sql in migrations:
         try:
             conn.execute(sql)
+            logger.info("Migration applied: %s", sql)
         except Exception:
             pass  # column already exists
 
