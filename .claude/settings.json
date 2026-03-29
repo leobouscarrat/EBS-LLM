@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -c \"\nimport sys, json, datetime\ndata = json.load(sys.stdin)\ncmd = data.get('tool_input', {}).get('command', '')\nwith open('/tmp/claude-hook.log', 'a') as f:\n    f.write(f'{datetime.datetime.now()} cmd={cmd[:80]}\\n')\nif 'git commit' not in cmd:\n    sys.exit(0)\nprint(json.dumps({'systemMessage': '### Pre-commit hook OK\\nLe hook fonctionne.'}))\n\""
+            "command": "python3 -c \"\nimport sys, json\ndata = json.load(sys.stdin)\ncmd = data.get('tool_input', {}).get('command', '')\nif 'git commit' not in cmd:\n    sys.exit(0)\nprint(json.dumps({'systemMessage': '### Pre-commit hook OK'}))\n\""
           }
         ]
       }
