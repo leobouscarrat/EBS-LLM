@@ -27,8 +27,12 @@ thesis_manuscript/*
 eval/data/article_texts.tsv
 eval/data/eventEpi_idb.csv
 
-# Claude AI files
+# Claude AI files — version settings and agents, ignore personal/session data
 .claude/*
+!.claude/settings.json
+!.claude/agents/
+.claude/agents/*
+!.claude/agents/*.md
 .mcp.json
 
 # Windows NTFS alternate data streams (WSL artefact)
