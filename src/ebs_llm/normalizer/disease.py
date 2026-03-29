@@ -56,14 +56,27 @@ _OVERRIDES: dict[str, str] = {
 
 
 def _load_lookup(cache_path: Path = _CACHE_PATH) -> dict[str, str]:
-    """Load DOID → name/synonym lookup dict, downloading OBO if needed."""
+    """Load DOID → name/synonym lookup dict, downloading OBO if needed.
+
+    Returns an empty dict (and logs a warning) if the OBO file cannot be
+    downloaded or parsed — the pipeline degrades gracefully with overrides only.
+    """
     if not cache_path.exists():
         logger.info("Downloading doid.obo to %s …", cache_path)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(_DOID_URL, cache_path)  # noqa: S310
+        try:
+            urllib.request.urlretrieve(_DOID_URL, cache_path)  # noqa: S310
+        except Exception as exc:
+            logger.warning("Failed to download doid.obo: %s — OBO lookup disabled, overrides only.", exc)
+            return {}
 
     logger.info("Loading DOID from %s …", cache_path)
-    graph = obonet.read_obo(str(cache_path))
+    try:
+        graph = obonet.read_obo(str(cache_path))
+    except Exception as exc:
+        logger.warning("Failed to parse doid.obo: %s — OBO lookup disabled, overrides only.", exc)
+        cache_path.unlink(missing_ok=True)  # allow re-download on next run
+        return {}
 
     lookup: dict[str, str] = {}
     syn_re = re.compile(r'"([^"]+)"')
