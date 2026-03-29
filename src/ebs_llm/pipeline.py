@@ -78,9 +78,20 @@ def _save_events(conn, article_id: int, events) -> None:
     for e in events:
         conn.execute(
             """INSERT INTO events
-               (article_id, disease, location, date_start, population, epi_status, extracted_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (article_id, e.disease, e.location, e.date_start, e.population, e.epi_status, now),
+               (article_id, disease, disease_id, location, country_code,
+                date_start, population, epi_status, extracted_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                article_id,
+                e.disease,
+                getattr(e, "disease_id", None),
+                e.location,
+                getattr(e, "country_code", None),
+                e.date_start,
+                e.population,
+                e.epi_status,
+                now,
+            ),
         )
 
 
@@ -233,6 +244,11 @@ def run(n: int = 20, output: str = "data/results.json") -> None:
     return results
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """CLI entry point for ``ebs-run``."""
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     run(n=n)
+
+
+if __name__ == "__main__":
+    main()

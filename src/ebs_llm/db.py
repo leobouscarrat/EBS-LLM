@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS events (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     article_id      INTEGER NOT NULL REFERENCES articles(id),
     disease         TEXT    NOT NULL,
+    disease_id      TEXT,
     location        TEXT    NOT NULL,
+    country_code    TEXT,
     date_start      TEXT    NOT NULL,
     population      TEXT    NOT NULL DEFAULT 'human',
     epi_status      TEXT    NOT NULL DEFAULT 'unknown',
@@ -72,6 +74,24 @@ def get_connection(db_path: str | None = None) -> sqlite3.Connection:
     return conn
 
 
+def _migrate(conn) -> None:
+    """Add columns introduced in later schema versions (idempotent).
+
+    SQLite does not support ``ALTER TABLE ADD COLUMN IF NOT EXISTS``,
+    so each migration is wrapped in a try/except that silently ignores
+    the "duplicate column name" error on already-migrated databases.
+    """
+    migrations = [
+        "ALTER TABLE events ADD COLUMN disease_id TEXT",
+        "ALTER TABLE events ADD COLUMN country_code TEXT",
+    ]
+    for sql in migrations:
+        try:
+            conn.execute(sql)
+        except Exception:
+            pass  # column already exists
+
+
 def init_db(db_path: str | None = None) -> None:
     """Create database tables and indexes if they do not already exist.
 
@@ -80,3 +100,4 @@ def init_db(db_path: str | None = None) -> None:
     """
     with get_connection(db_path) as conn:
         conn.executescript(_SCHEMA)
+        _migrate(conn)

@@ -336,7 +336,8 @@ kb_edges(id, disease, location, population, epi_status,
 - [ ] Interface web minimale d'affichage des résultats récents (lecture seule)
 
 ### Hors scope V1 (V2+)
-- Interface utilisateur web avancée (filtres, annotations, alertes)
+- Amélioration du site web : filtres par maladie/pays, annotations expertes, alertes email, authentification
+- Migration Flask/FastAPI pour un déploiement production (Streamlit limité en customisation)
 - Scraper ProMED (accès API à obtenir)
 - Sources additionnelles (MedISys, PADI-web, CIDRAP…)
 - Pré-population de la KB avec données historiques
