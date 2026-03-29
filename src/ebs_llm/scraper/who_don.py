@@ -10,7 +10,7 @@ from datetime import datetime
 import httpx
 from bs4 import BeautifulSoup
 
-from ..models import Article
+from ..schemas import Article
 
 logger = logging.getLogger(__name__)
 

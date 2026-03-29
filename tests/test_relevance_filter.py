@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ebs_llm.models import Article, RelevanceResult
+from ebs_llm.schemas import Article, RelevanceResult
 from ebs_llm.relevance.filter import filter_articles, score_article
 
 

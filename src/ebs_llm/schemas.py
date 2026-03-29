@@ -57,10 +57,12 @@ class EpiEvent(BaseModel):
 
 
 class NormalizedEpiEvent(EpiEvent):
-    """EpiEvent enriched with normalizer outputs (populated after extraction)."""
+    """EpiEvent enriched with normalizer and grounding outputs (populated after extraction)."""
 
     disease_id: str | None = None
     country_code: str | None = None
+    disease_grounded: bool = True
+    location_grounded: bool = True
 
 
 # ── Relevance filter output ───────────────────────────────────────────────────

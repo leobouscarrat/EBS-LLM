@@ -2,7 +2,7 @@
 
 Loaded when Claude accesses files in this directory. Complements the root CLAUDE.md.
 
-## Core models (`models.py`)
+## Core models (`schemas.py`)
 
 ```python
 EpiStatus = Literal["endemic", "epidemic_rising", "epidemic_falling", "sporadic", "unknown"]

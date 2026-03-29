@@ -15,7 +15,7 @@ from pathlib import Path
 # Make src importable
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from ebs_llm.normalizer.disease import _OVERRIDES, _load_lookup
+from ebs_llm.extractor.normalizer.disease import _OVERRIDES, _load_lookup
 
 print("Loading DOID OBO (will download if absent)…")
 lookup = _load_lookup()

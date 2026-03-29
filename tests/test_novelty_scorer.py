@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from ebs_llm.db import init_db
-from ebs_llm.models import EpiEvent
+from ebs_llm.schemas import EpiEvent
 from ebs_llm.novelty.scorer import (
     article_novelty_score,
     final_score,
