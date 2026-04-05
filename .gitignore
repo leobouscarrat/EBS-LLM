@@ -35,5 +35,9 @@ eval/data/eventEpi_idb.csv
 !.claude/agents/*.md
 .mcp.json
 
+# Obsidian local config (vault marker .obsidian/app.json is committed, rest is personal)
+docs/.obsidian/*
+!docs/.obsidian/app.json
+
 # Windows NTFS alternate data streams (WSL artefact)
 *:Zone.Identifier
