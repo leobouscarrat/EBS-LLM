@@ -327,13 +327,13 @@ kb_edges(id, disease, location, population, epi_status,
 ## 7. Périmètre MVP
 
 ### Dans le scope V1
-- [ ] Scraper WHO DON (HTML) — ProMED en attente d'accès API
-- [ ] Filtre de pertinence LLM open source
-- [ ] Extraction d'événements LLM (schéma minimal)
-- [ ] KB SQLite + règles de nouveauté
-- [ ] Système de queue simple entre les blocs
-- [ ] Output : fichier JSON/CSV des articles classés par score final
-- [ ] Interface web minimale d'affichage des résultats récents (lecture seule)
+- [x] Scraper WHO DON (HTML) — ProMED en attente d'accès API
+- [x] Filtre de pertinence LLM open source
+- [x] Extraction d'événements LLM (schéma minimal)
+- [x] KB SQLite + règles de nouveauté
+- [x] Système de queue simple entre les blocs
+- [x] Output : fichier JSON/CSV des articles classés par score final
+- [x] Interface web minimale d'affichage des résultats récents (lecture seule)
 
 ### Hors scope V1 (V2+)
 - Amélioration du site web : filtres par maladie/pays, annotations expertes, alertes email, authentification
@@ -366,14 +366,17 @@ kb_edges(id, disease, location, population, epi_status,
 4. ~~Implémenter le filtre de pertinence (Ollama + Qwen)~~ ✅ — évaluation sur dataset public à faire (V2)
 5. ~~Implémenter l'extraction d'événements~~ ✅
 6. ~~Implémenter la KB et le scorer de nouveauté~~ ✅
-7. Définir l'architecture Docker Compose
-8. *(Optionnel)* RAG local sur les papers de référence ✅ (research_tool MCP)
+7. ~~Intégrer la queue inter-blocs~~ ✅
+8. ~~Interface web minimale (Streamlit, carte choroplèthe + tableau scores)~~ ✅
+9. Calibrage §10 — nécessite d'abord des sources supplémentaires (ProMED, PADI-web…) pour un corpus représentatif
+10. Définir l'architecture Docker Compose
+11. *(Optionnel)* RAG local sur les papers de référence ✅ (research_tool MCP)
 
 ---
 
 ## 10. Checklist — points à calibrer
 
-Ces éléments sont définis provisoirement et devront être revisités avec des données réelles :
+Ces éléments sont définis provisoirement et devront être revisités avec des données réelles. **Prérequis : corpus multi-sources** (ProMED, PADI-web, CIDRAP…) — 20 articles WHO DON sont insuffisants pour des seuils robustes.
 
 - [ ] **Valeur de α** dans le score combiné (démarrer à 0.65)
 - [ ] **Seuil de rejet** `seuil_min` pour le score d'intérêt (démarrer à 0.3)

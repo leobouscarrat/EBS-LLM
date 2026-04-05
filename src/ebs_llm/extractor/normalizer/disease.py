@@ -67,7 +67,9 @@ def _load_lookup(cache_path: Path = _CACHE_PATH) -> dict[str, str]:
         try:
             urllib.request.urlretrieve(_DOID_URL, cache_path)  # noqa: S310
         except Exception as exc:
-            logger.warning("Failed to download doid.obo: %s — OBO lookup disabled, overrides only.", exc)
+            logger.warning(
+                "Failed to download doid.obo: %s — OBO lookup disabled, overrides only.", exc
+            )
             return {}
 
     logger.info("Loading DOID from %s …", cache_path)
