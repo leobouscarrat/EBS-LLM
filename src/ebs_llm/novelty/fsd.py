@@ -54,6 +54,7 @@ class FSDIndex:
     """
 
     def __init__(self, index_path: str) -> None:
+        """Initialize the FSD index backed by ``index_path`` on disk."""
         self._index_path = Path(index_path)
         self._urls_path = Path(str(index_path) + ".urls.json")
         self._index: faiss.IndexFlatIP

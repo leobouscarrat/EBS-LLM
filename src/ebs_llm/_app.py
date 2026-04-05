@@ -32,7 +32,8 @@ def _load_articles(limit: int = 50) -> list[dict]:
         articles = [dict(r) for r in rows]
         for article in articles:
             events = conn.execute(
-                "SELECT disease, location, date_start, population, epi_status FROM events WHERE article_id = ?",
+                "SELECT disease, location, date_start, population, epi_status"
+                " FROM events WHERE article_id = ?",
                 (article["id"],),
             ).fetchall()
             article["events"] = [dict(e) for e in events]
