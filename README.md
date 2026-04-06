@@ -139,10 +139,15 @@ The KB is a SQLite graph of `(disease, location, population)` nodes with `epi_st
 
 ## Roadmap
 
-- [ ] ProMED scraper (academic API access)
-- [ ] Additional sources (MedISys, CIDRAP, Outbreak News Today)
-- [ ] Disease name normalisation via Wikidata (multilingual)
-- [ ] Geographic normalisation via GeoNames
+### v0.3 — Architecture multi-stages, normalisation robuste & sources
+- [ ] #12 feat: multi-stage workers (ADR-002)
+- [ ] #13 fix: geo normalisation V2 (country-converter + geonamescache)
+- [ ] #14 feat: disease normalisation V2a (Wikidata/Orphanet multilingue)
+- [ ] #15 feat: FSD déduplication (FAISS MiniLM-L6-v2)
+- [ ] #16 feat: scraper MedISys/EMM (RSS/XML)
+
+- [ ] ProMED scraper (academic API access pending) → v0.4+
+- [ ] Additional sources (CIDRAP, Outbreak News Today) → v0.4+
 - [ ] LLM fine-tuning on PADI-web / EventEpi datasets
-- [ ] Web UI for expert review
 - [ ] Docker Compose deployment
+- [ ] Web UI improvements (filters, annotations, expert review)
