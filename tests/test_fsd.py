@@ -90,6 +90,7 @@ def test_index_persists_across_instances(tmp_path):
     with patch("ebs_llm.novelty.fsd._embed", side_effect=_fake_embed):
         idx1 = FSDIndex(str(tmp_path / "test.index"))
         idx1.add("Article X", "https://example.com/X")
+        idx1.save()
         assert idx1._index.ntotal == 1
 
         idx2 = FSDIndex(str(tmp_path / "test.index"))
@@ -102,6 +103,7 @@ def test_urls_preserved_after_reload(tmp_path):
         idx1 = FSDIndex(str(tmp_path / "test.index"))
         idx1.add("First article", "https://example.com/1")
         idx1.add("Second article", "https://example.com/2")
+        idx1.save()
 
         idx2 = FSDIndex(str(tmp_path / "test.index"))
         assert idx2._urls == ["https://example.com/1", "https://example.com/2"]

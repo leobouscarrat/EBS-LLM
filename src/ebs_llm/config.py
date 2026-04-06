@@ -42,6 +42,7 @@ class Config(BaseModel):
 
     # ── Queue ─────────────────────────────────────────────────────────────────
     queue_poll_interval_seconds: float = 5.0
+    queue_lock_window_minutes: int = 10
 
 
 # Singleton — import this everywhere

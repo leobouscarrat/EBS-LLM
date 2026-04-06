@@ -83,6 +83,27 @@ def test_config_does_not_import_stages():
         assert not matches, f"config.py imports from stage '{stage}'"
 
 
+def test_workers_do_not_import_each_other():
+    """Worker modules must not import from each other -- only from base, config, schemas, db, queue, and stage packages."""
+    workers_dir = SRC / "workers"
+    if not workers_dir.exists():
+        return
+    worker_modules = {"relevance", "extractor", "normalizer", "scorer"}
+    violations = []
+    import_re = re.compile(r"^\s*from \.(relevance|extractor|normalizer|scorer)\b", re.MULTILINE)
+    for py_file in workers_dir.glob("*.py"):
+        if py_file.name == "__init__.py":
+            continue
+        module_name = py_file.stem
+        content = py_file.read_text()
+        for match in import_re.finditer(content):
+            imported = match.group(1)
+            if imported != module_name:  # importing from a sibling worker
+                line_no = content[: match.start()].count("\n") + 1
+                violations.append((str(py_file.relative_to(SRC.parent.parent)), line_no, imported))
+    assert not violations, _fmt(violations)
+
+
 def _fmt(violations: list[tuple[str, str, str]]) -> str:
     lines = [f"  {f}:{ln} — imports from '{mod}'" for f, ln, mod in violations]
     return "Stage boundary violations:\n" + "\n".join(lines)
