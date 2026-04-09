@@ -199,7 +199,7 @@ def update_kb(events: list[EpiEvent], db_path: str | None = None) -> None:
         events: List of epidemiological events to persist.
         db_path: Path to the SQLite database. Defaults to config.db_path.
     """
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(UTC).isoformat()
     with get_connection(db_path) as conn:
         for event in events:
             _upsert_kb_edge(conn, event, now)

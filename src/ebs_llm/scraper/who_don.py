@@ -5,7 +5,7 @@ Article: HTML page, content in .don-content, date in .date
 """
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 
 import httpx
 from bs4 import BeautifulSoup
@@ -101,7 +101,7 @@ def _fetch_article(client: httpx.Client, item: dict) -> Article | None:
         scraped_at = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
     else:
         date_el = soup.select_one(".date, .timestamp")
-        scraped_at = datetime.utcnow()
+        scraped_at = datetime.now(UTC)
         if date_el:
             try:
                 from dateutil import parser as dateparser

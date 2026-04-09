@@ -42,6 +42,10 @@ class Config(BaseModel):
 
     # ── Queue ─────────────────────────────────────────────────────────────────
     queue_poll_interval_seconds: float = 5.0
+    queue_lock_window_minutes: int = 10
+    # How long a locked item must remain expired before rescue resets it.
+    # Must be > queue_lock_window_minutes to avoid rescuing legitimately-running items.
+    queue_rescue_timeout_minutes: int = 30
 
 
 # Singleton — import this everywhere

@@ -81,6 +81,14 @@ class FSDIndex:
         faiss.write_index(self._index, str(self._index_path))
         self._urls_path.write_text(json.dumps(self._urls))
 
+    def save(self) -> None:
+        """Persist the index to disk (public API for batch writes).
+
+        Call this once after processing a batch of articles, instead of
+        persisting after every single ``add()`` call.
+        """
+        self._save()
+
     # ── Public API ────────────────────────────────────────────────────────────
 
     def search(self, text: str, threshold: float) -> tuple[bool, float, str | None]:
@@ -106,7 +114,9 @@ class FSDIndex:
         return sim >= threshold, sim, nearest_url
 
     def add(self, text: str, url: str) -> None:
-        """Embed *text* and add it to the index under *url*, then persist.
+        """Embed *text* and add it to the index under *url*.
+
+        Note: does NOT auto-persist. Call ``save()`` once after the batch.
 
         Args:
             text: Article text to embed and index.
@@ -115,7 +125,6 @@ class FSDIndex:
         vec = _embed(text).reshape(1, -1)
         self._index.add(vec)
         self._urls.append(url)
-        self._save()
         logger.debug("FSD index updated: %d vectors total.", self._index.ntotal)
 
 
