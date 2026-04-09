@@ -320,3 +320,27 @@ class TestRunAllEmpty:
         w = RelevanceWorker(db_path=tmp_db)
         assert w.run_all() == 0
         mock_score.assert_not_called()
+
+
+class TestRunOneErrorHandling:
+    """run_one() catches exceptions and marks items as error."""
+
+    @patch("ebs_llm.workers.relevance.score_article", side_effect=RuntimeError("LLM timeout"))
+    def test_process_exception_marks_error(self, mock_score, tmp_db):
+        """When process() raises, run_one() marks the queue item as error with the message."""
+        enqueue("scraped", _scraped_payload(), db_path=tmp_db)
+
+        from ebs_llm.workers.relevance import RelevanceWorker
+
+        w = RelevanceWorker(db_path=tmp_db)
+        result = w.run_one()
+
+        assert result is True  # an item was dequeued (not empty)
+
+        with get_connection(tmp_db) as conn:
+            row = conn.execute("SELECT status, error_message FROM queue WHERE stage='scraped'").fetchone()
+            assert row["status"] == "error"
+            assert "LLM timeout" in row["error_message"]
+
+        # No downstream item was enqueued
+        assert dequeue("filtered", db_path=tmp_db) is None

@@ -90,7 +90,7 @@ class BaseWorker(ABC):
         """
         rescue_stale(
             self.input_stage,
-            timeout_minutes=config.queue_lock_window_minutes,
+            timeout_minutes=config.queue_rescue_timeout_minutes,
             db_path=self.db_path,
         )
         count = 0

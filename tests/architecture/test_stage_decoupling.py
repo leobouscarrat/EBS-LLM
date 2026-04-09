@@ -18,7 +18,7 @@ SRC = Path(__file__).parent.parent.parent / "src" / "ebs_llm"
 STAGES = ["relevance", "extractor", "novelty", "scraper"]
 
 # Shared modules that any stage may import from
-ALLOWED_SHARED = {"config", "schemas", "db", "queue", "models"}
+ALLOWED_SHARED = {"config", "schemas", "db", "queue"}
 
 _IMPORT_RE = re.compile(r"^\s*from \.\.([\w.]+) import|^\s*from ebs_llm\.([\w.]+) import", re.MULTILINE)
 

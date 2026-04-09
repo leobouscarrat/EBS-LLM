@@ -8,7 +8,7 @@ import logging
 from ..extractor.grounding import is_grounded
 from ..extractor.normalizer.disease import normalize_disease
 from ..extractor.normalizer.geo import normalize_location
-from ..schemas import EpiEvent, NormalizedEpiEvent
+from ..schemas import Article, EpiEvent, NormalizedEpiEvent
 from .base import BaseWorker
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,17 @@ class NormalizerWorker(BaseWorker):
             Scored payload with normalized events (disease_id, country_code,
             grounding flags).
         """
-        source_text = payload["title"] + " " + payload["content"][:3000]
+        # Validate required article fields — raises ValidationError if missing,
+        # which run_one() catches and marks as error with a clear message.
+        article = Article(
+            url=payload["url"],
+            source=payload["source"],
+            title=payload["title"],
+            content=payload["content"],
+            lang=payload.get("lang", "en"),
+            scraped_at=payload["scraped_at"],
+        )
+        source_text = article.title + " " + article.content[:3000]
         raw_events = [EpiEvent(**e) for e in payload.get("events", [])]
 
         normalized = []

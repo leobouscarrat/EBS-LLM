@@ -5,9 +5,10 @@ and updates the Knowledge Base.
 """
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 
 from ..db import get_connection
+from ..novelty.fsd import get_fsd_index
 from ..novelty.scorer import article_novelty_score, final_score, update_kb
 from ..schemas import NormalizedEpiEvent, NoveltyResult
 from .base import BaseWorker
@@ -62,14 +63,24 @@ class ScorerWorker(BaseWorker):
         # Persist to DB
         with get_connection(self.db_path) as conn:
             article_id = _save_article(conn, payload, score_interest, novelty.score, score_fin)
-            if article_id and events:
+            if article_id is not None and events:
                 _save_events(conn, article_id, events)
 
         # Update KB (only for non-duplicates)
         if events and not fsd_is_duplicate:
             update_kb(events, db_path=self.db_path)
 
+        # Add to FSD index (batch-saved at end of run_all)
+        source_text = payload["title"] + " " + payload["content"][:3000]
+        get_fsd_index().add(source_text, payload["url"])
+
         return None
+
+    def run_all(self) -> int:
+        """Drain the scored queue, then flush the FSD index to disk once."""
+        count = super().run_all()
+        get_fsd_index().save()
+        return count
 
 
 def _save_article(
@@ -106,7 +117,7 @@ def _save_article(
             score_interest,
             score_novelty,
             score_final,
-            datetime.utcnow().isoformat(),
+            datetime.now(tz=UTC).isoformat(),
         ),
     )
     return cur.lastrowid
@@ -120,7 +131,7 @@ def _save_events(conn, article_id: int, events: list[NormalizedEpiEvent]) -> Non
         article_id: Primary key of the parent article row.
         events: List of NormalizedEpiEvent objects to insert.
     """
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(tz=UTC).isoformat()
     for e in events:
         conn.execute(
             """INSERT INTO events

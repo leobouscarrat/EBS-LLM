@@ -5,7 +5,7 @@ Uses atomic UPDATE...RETURNING for safe dequeue (SQLite >= 3.35).
 """
 
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .db import get_connection
@@ -36,7 +36,20 @@ def init_queue(db_path: str | None = None) -> None:
     """
     with get_connection(db_path) as conn:
         conn.execute("DROP TABLE IF EXISTS queue")
-        conn.executescript(_QUEUE_SCHEMA)
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS queue (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                stage         TEXT    NOT NULL,
+                payload       TEXT    NOT NULL,
+                inserted_at   TEXT    NOT NULL,
+                picked_at     TEXT,
+                done_at       TEXT,
+                locked_until  TEXT,
+                error_message TEXT,
+                status        TEXT    NOT NULL DEFAULT 'pending'
+            )"""
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_queue_stage_status ON queue(stage, status)")
 
 
 def enqueue(stage: str, payload: dict[str, Any], db_path: str | None = None) -> int:
@@ -44,7 +57,7 @@ def enqueue(stage: str, payload: dict[str, Any], db_path: str | None = None) -> 
     with get_connection(db_path) as conn:
         cur = conn.execute(
             "INSERT INTO queue (stage, payload, inserted_at) VALUES (?, ?, ?)",
-            (stage, json.dumps(payload), datetime.utcnow().isoformat()),
+            (stage, json.dumps(payload), datetime.now(UTC).isoformat()),
         )
         return cur.lastrowid
 
@@ -66,7 +79,7 @@ def dequeue(
     Returns:
         A ``(queue_id, payload)`` tuple, or ``None`` if the queue is empty.
     """
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     locked_until = (now + timedelta(minutes=lock_minutes)).isoformat()
     now_iso = now.isoformat()
 
@@ -100,7 +113,7 @@ def mark_done(queue_id: int, db_path: str | None = None) -> None:
     with get_connection(db_path) as conn:
         conn.execute(
             "UPDATE queue SET status='done', done_at=? WHERE id=?",
-            (datetime.utcnow().isoformat(), queue_id),
+            (datetime.now(UTC).isoformat(), queue_id),
         )
 
 
@@ -115,7 +128,7 @@ def mark_error(queue_id: int, message: str = "", db_path: str | None = None) -> 
     with get_connection(db_path) as conn:
         conn.execute(
             "UPDATE queue SET status='error', done_at=?, error_message=? WHERE id=?",
-            (datetime.utcnow().isoformat(), message, queue_id),
+            (datetime.now(UTC).isoformat(), message, queue_id),
         )
 
 
@@ -133,7 +146,7 @@ def rescue_stale(stage: str, timeout_minutes: int, db_path: str | None = None) -
     Returns:
         Number of items rescued.
     """
-    cutoff = (datetime.utcnow() - timedelta(minutes=timeout_minutes)).isoformat()
+    cutoff = (datetime.now(UTC) - timedelta(minutes=timeout_minutes)).isoformat()
     with get_connection(db_path) as conn:
         cur = conn.execute(
             """UPDATE queue
