@@ -89,7 +89,7 @@ def _save_article(
     score_interest: float,
     score_novelty: float,
     score_final: float,
-) -> int:
+) -> int | None:
     """Persist a processed article to the database (INSERT OR IGNORE).
 
     Args:
@@ -100,7 +100,9 @@ def _save_article(
         score_final: Weighted final score.
 
     Returns:
-        The ``lastrowid`` of the inserted row (0 if the URL already existed).
+        The new ``lastrowid`` if the row was inserted, ``None`` if the URL
+        already existed (``rowcount == 0``). Callers must check the return
+        value before linking child rows to avoid event-corruption on re-runs.
     """
     cur = conn.execute(
         """INSERT OR IGNORE INTO articles
@@ -120,7 +122,7 @@ def _save_article(
             datetime.now(tz=UTC).isoformat(),
         ),
     )
-    return cur.lastrowid
+    return cur.lastrowid if cur.rowcount > 0 else None
 
 
 def _save_events(conn, article_id: int, events: list[NormalizedEpiEvent]) -> None:

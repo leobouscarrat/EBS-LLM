@@ -213,9 +213,10 @@ class TestNormalizerWorker:
 class TestScorerWorker:
     """ScorerWorker: 'scored' -> terminal (DB persist)."""
 
+    @patch("ebs_llm.workers.scorer.get_fsd_index")
     @patch("ebs_llm.workers.scorer.update_kb")
     @patch("ebs_llm.workers.scorer.article_novelty_score")
-    def test_persists_to_db(self, mock_novelty, mock_update_kb, tmp_db):
+    def test_persists_to_db(self, mock_novelty, mock_update_kb, mock_fsd, tmp_db):
         """Articles and events tables are populated, queue item is done."""
         mock_novelty.return_value = NoveltyResult(score=0.8, reason="New event")
         enqueue("scored", _scored_payload(), db_path=tmp_db)
@@ -247,9 +248,10 @@ class TestScorerWorker:
         # KB was updated
         mock_update_kb.assert_called_once()
 
+    @patch("ebs_llm.workers.scorer.get_fsd_index")
     @patch("ebs_llm.workers.scorer.update_kb")
     @patch("ebs_llm.workers.scorer.article_novelty_score")
-    def test_duplicate_uses_fixed_novelty(self, mock_novelty, mock_update_kb, tmp_db):
+    def test_duplicate_uses_fixed_novelty(self, mock_novelty, mock_update_kb, mock_fsd, tmp_db):
         """FSD duplicate uses fixed novelty score of 0.05, KB not updated."""
         payload = _scored_payload(fsd_is_duplicate=True, fsd_sim=0.92, fsd_nearest_url="http://x")
         enqueue("scored", payload, db_path=tmp_db)
