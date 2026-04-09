@@ -10,21 +10,6 @@ from typing import Any
 
 from .db import get_connection
 
-_QUEUE_SCHEMA = """
-CREATE TABLE IF NOT EXISTS queue (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    stage         TEXT    NOT NULL,
-    payload       TEXT    NOT NULL,
-    inserted_at   TEXT    NOT NULL,
-    picked_at     TEXT,
-    done_at       TEXT,
-    locked_until  TEXT,
-    error_message TEXT,
-    status        TEXT    NOT NULL DEFAULT 'pending'
-);
-CREATE INDEX IF NOT EXISTS idx_queue_stage_status ON queue(stage, status);
-"""
-
 
 def init_queue(db_path: str | None = None) -> None:
     """Drop and recreate the queue table.
