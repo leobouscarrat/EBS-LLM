@@ -11,7 +11,7 @@ Automated epidemiological event-based surveillance pipeline using open-source LL
 
 Stack: Python 3.11 · uv · Ollama (`qwen2.5:3b`) · instructor + Pydantic · SQLite · pytest
 
-Key files: `src/ebs_llm/config.py` (singleton config) · `src/ebs_llm/models.py` (EpiEvent) · `SPEC.md` (authoritative spec)
+Key files: `src/ebs_llm/config.py` (singleton config) · `src/ebs_llm/schemas.py` (EpiEvent) · `SPEC.md` (authoritative spec)
 
 ## Why
 
