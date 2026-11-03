@@ -2,7 +2,11 @@
 
 Automated epidemiological Event-Based Surveillance pipeline using open source LLMs.
 
-Inspired by a previous project done a few years ago. The tool monitors open sources (only WHO Disease Outbreak News for now) and ranks articles by a combined novelty × interest score — so small expert teams can focus on what actually matters.
+Health surveillance teams are small, and the daily volume of outbreak news is not. This pipeline reads open sources (WHO Disease Outbreak News for now), extracts structured epidemiological events with a local LLM, and ranks articles by a combined novelty × interest score, so experts read what is both relevant and new first.
+
+It revisits my PhD work on event-based surveillance for the French Armed Forces (Delon, Bédubourg, Bouscarrat et al., *Language Resources and Evaluation*, 2025; [LREC 2020](https://aclanthology.org/2020.lrec-1.362/)) with open-source LLMs running fully offline.
+
+**Status:** MVP working end to end (v0.2). v0.3 (multi-stage workers, multilingual normalisation, more sources) in progress; see the roadmap below.
 
 ## How it works
 
@@ -43,6 +47,9 @@ uv run ebs-run
 uv run python -m ebs_llm.pipeline 10
 
 # Results are written to data/results.json
+
+# Browse the ranked results in a Streamlit dashboard
+uv run ebs-web
 ```
 
 ### Example output
@@ -69,6 +76,21 @@ uv run python -m ebs_llm.pipeline 10
 ]
 ```
 
+## Evaluation
+
+The relevance filter (`qwen2.5:3b`, 3B parameters, running locally) is evaluated in a [marimo](https://marimo.io) notebook, `eval/ebs_eval.py`, on 68 labelled articles: 50 recent WHO DON reports (positives) and 18 Wikipedia articles on non-infectious health topics (negatives). LLM scores are cached in `eval/data/scores_cache.tsv`, so the numbers below can be reproduced without Ollama.
+
+| Threshold | Precision | Recall | F1 |
+|---|---|---|---|
+| 0.3 (default) | 1.00 | 0.96 | 0.98 |
+| 0.8 | 1.00 | 0.94 | 0.97 |
+
+The two missed positives are borderline by design: an infant-formula contamination report (food safety, not an infectious event) and a seasonal-influenza update with no new outbreak. The scores separate cleanly (every negative scores 0.0), but the negatives are easy ones; the next step is a harder set of near-miss news (non-infectious health events, policy articles mentioning pathogens).
+
+```bash
+uv run marimo edit eval/ebs_eval.py
+```
+
 ## Configuration
 
 All tunable parameters are in `src/ebs_llm/config.py`:
@@ -93,7 +115,7 @@ docs/
 └── literature/         # Literature notes and references
 src/ebs_llm/
 ├── config.py           # centralised configuration
-├── models.py           # Pydantic models (Article, EpiEvent, ...)
+├── schemas.py          # Pydantic models (Article, EpiEvent, ...)
 ├── db.py               # SQLite schema + helpers
 ├── queue.py            # SQLite-backed inter-block queue
 ├── pipeline.py         # end-to-end orchestration
@@ -105,7 +127,8 @@ src/ebs_llm/
 │   └── event.py        # LLM event extractor
 └── novelty/
     └── scorer.py       # novelty scorer + KB update logic
-tests/                  # 29 unit tests (all mocked, no network/LLM required)
+tests/                  # 81 tests (all mocked, no network/LLM required), incl. architecture fitness tests
+eval/                   # relevance-filter evaluation notebook (marimo) + cached scores
 SPEC.md                 # full project specification
 ```
 

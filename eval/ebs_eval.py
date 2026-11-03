@@ -54,7 +54,7 @@ def _():
 
     sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-    from ebs_llm.models import Article
+    from ebs_llm.schemas import Article
     from ebs_llm.relevance.filter import score_article
     from ebs_llm.scraper.who_don import fetch_recent
 
