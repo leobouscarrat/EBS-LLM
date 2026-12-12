@@ -82,3 +82,7 @@ override-dependencies = [
     # streamlit metadata still declares pandas<3 but works fine with pandas 3.x in practice
     "pandas>=3.0.1",
 ]
+# Never resolve for Emscripten: sentence-transformers pins torch, which has no
+# wasm wheels, so an emscripten split makes `uv sync` in CI unsatisfiable.
+required-environments = ["sys_platform == 'linux' and python_version >= '3.11' and python_version < '3.13'"]
+
