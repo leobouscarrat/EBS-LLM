@@ -42,7 +42,8 @@ uv run ebs-run
 # Or specify how many articles to fetch
 uv run python -m ebs_llm.pipeline 10
 
-# Results are written to data/results.json
+# Also export a ranked snapshot to data/results.json (opt-in)
+uv run ebs-run --export
 ```
 
 ### Example output

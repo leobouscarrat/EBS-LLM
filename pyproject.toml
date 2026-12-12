@@ -77,8 +77,13 @@ dev = [
 ]
 
 [tool.uv]
-environments = ["python_version >= '3.11' and python_version < '3.13'"]
+# uv otherwise also solves android/emscripten forks, where torch (via
+# sentence-transformers) has no wheels — which makes `uv sync` unsatisfiable.
+environments = [
+    "sys_platform != 'android' and sys_platform != 'emscripten' and python_version >= '3.11' and python_version < '3.13'",
+]
 override-dependencies = [
     # streamlit metadata still declares pandas<3 but works fine with pandas 3.x in practice
     "pandas>=3.0.1",
 ]
+

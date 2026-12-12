@@ -20,7 +20,9 @@ STAGES = ["relevance", "extractor", "novelty", "scraper"]
 # Shared modules that any stage may import from
 ALLOWED_SHARED = {"config", "schemas", "db", "queue", "models"}
 
-_IMPORT_RE = re.compile(r"^\s*from \.\.([\w.]+) import|^\s*from ebs_llm\.([\w.]+) import", re.MULTILINE)
+_IMPORT_RE = re.compile(
+    r"^\s*from \.\.([\w.]+) import|^\s*from ebs_llm\.([\w.]+) import", re.MULTILINE
+)
 
 
 def _stage_imports(stage: str) -> list[tuple[str, str, str]]:
@@ -68,7 +70,9 @@ def test_schemas_does_not_import_stages():
     for stage in STAGES:
         pattern = re.compile(rf"from \.{stage}|from ebs_llm\.{stage}")
         matches = list(pattern.finditer(content))
-        assert not matches, f"schemas.py imports from stage '{stage}' — shared modules must not depend on stages"
+        assert not matches, (
+            f"schemas.py imports from stage '{stage}' — shared modules must not depend on stages"
+        )
 
 
 def test_config_does_not_import_stages():
@@ -81,6 +85,30 @@ def test_config_does_not_import_stages():
         pattern = re.compile(rf"from \.{stage}|from ebs_llm\.{stage}")
         matches = list(pattern.finditer(content))
         assert not matches, f"config.py imports from stage '{stage}'"
+
+
+def test_workers_do_not_import_each_other():
+    """Concrete workers may import ``base``, never a sibling stage worker.
+
+    ``workers/__init__.py`` is the package facade and is excluded.
+    """
+    workers_dir = SRC / "workers"
+    concrete = {"relevance", "extractor", "normalizer", "scorer"}
+    relative_re = re.compile(r"^\s*from \.(\w+)|\bebs_llm\.workers\.(\w+)", re.MULTILINE)
+    violations = []
+    for py_file in workers_dir.rglob("*.py"):
+        own = py_file.stem
+        if own == "__init__":
+            continue
+        content = py_file.read_text()
+        for match in relative_re.finditer(content):
+            module = match.group(1) or match.group(2) or ""
+            if module in concrete and module != own:
+                line_no = content[: match.start()].count("\n") + 1
+                violations.append(
+                    (str(py_file.relative_to(SRC.parent.parent)), str(line_no), f"workers.{module}")
+                )
+    assert not violations, _fmt(violations)
 
 
 def _fmt(violations: list[tuple[str, str, str]]) -> str:
