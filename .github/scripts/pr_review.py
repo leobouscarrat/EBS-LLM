@@ -36,6 +36,8 @@ Be concise. Use markdown. Group feedback by file.
 If the diff looks good overall, say so briefly."""
 
 MAX_DIFF_CHARS = 20_000
+# Probe override: CI can be pointed at a smaller cap without editing the workflow.
+MAX_DIFF_CHARS = int(os.environ.get("MAX_DIFF_CHARS_OVERRIDE", MAX_DIFF_CHARS))
 
 
 def main() -> None:
@@ -76,3 +78,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# --- probe: shrink the diff before the API call so the output is deterministic ---
