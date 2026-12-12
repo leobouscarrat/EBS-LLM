@@ -151,3 +151,7 @@ The KB is a SQLite graph of `(disease, location, population)` nodes with `epi_st
 - [ ] LLM fine-tuning on PADI-web / EventEpi datasets
 - [ ] Docker Compose deployment
 - [ ] Web UI improvements (filters, annotations, expert review)
+
+## License
+
+[MIT](LICENSE)

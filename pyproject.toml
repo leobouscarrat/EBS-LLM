@@ -1,6 +1,7 @@
 [project]
 name = "ebs-llm"
 version = "0.1.0"
+license = "MIT"
 description = "Automated epidemiological Event-Based Surveillance pipeline using open source LLMs"
 readme = "README.md"
 authors = [
