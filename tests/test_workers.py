@@ -450,6 +450,60 @@ def test_normalizer_worker_keeps_empty_event_list(tmp_db):
     assert downstream[1]["events"] == []
 
 
+def test_normalized_flag_is_false_when_no_source_matches(tmp_db):
+    """`normalized` is False only when neither OBO nor the multilingual index matched.
+
+    Runs the real `normalize_disease` (no patch) against an empty OBO lookup and
+    an empty multilingual index, the degraded offline state.
+    """
+    from ebs_llm.extractor.normalizer import disease as dz
+
+    enqueue(
+        "extracted",
+        _extracted_payload(
+            events=[{**_event().model_dump(), "disease": "some_unknown_pathogen_xyz"}]
+        ),
+        db_path=tmp_db,
+    )
+
+    with (
+        patch.object(dz, "_get_lookup", return_value={}),
+        patch.object(dz, "_get_multilingual_index", return_value={}),
+        patch.object(dz, "_get_multilingual_folded", return_value={}),
+        patch("ebs_llm.workers.normalizer.normalize_location", return_value=("HTI", True)),
+        patch("ebs_llm.workers.normalizer.is_grounded", return_value=True),
+    ):
+        NormalizerWorker(db_path=tmp_db).run_all()
+
+    downstream = dequeue("scored", 10, db_path=tmp_db)
+    assert downstream is not None
+    event = downstream[1]["events"][0]
+    assert event["disease_id"] is None
+
+
+def test_normalizer_worker_resolves_multilingual_name(tmp_db):
+    """A French disease name reaches the normalized event with a DOID."""
+    from ebs_llm.extractor.normalizer import disease as dz
+
+    enqueue(
+        "extracted",
+        _extracted_payload(events=[{**_event().model_dump(), "disease": "grippe aviaire"}]),
+        db_path=tmp_db,
+    )
+
+    with (
+        patch.object(dz, "_get_lookup", return_value={}),
+        patch.object(dz, "_get_multilingual_index", return_value={("grippe aviaire", "fr"): "DOID:4492"}),
+        patch("ebs_llm.workers.normalizer.normalize_location", return_value=("EGY", True)),
+        patch("ebs_llm.workers.normalizer.is_grounded", return_value=True),
+    ):
+        NormalizerWorker(db_path=tmp_db).run_all()
+
+    downstream = dequeue("scored", 10, db_path=tmp_db)
+    assert downstream is not None
+    assert downstream[1]["events"][0]["disease_id"] == "DOID:4492"
+
+
 # ── ScorerWorker ──────────────────────────────────────────────────────────────
 
 

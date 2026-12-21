@@ -23,7 +23,17 @@ See `SPEC.md` for authoritative requirements and
 | DB | `src/ebs_llm/db.py` | SQLite schema for articles / events / KB |
 | Queue | `src/ebs_llm/queue.py` | Multi-stage queue: atomic dequeue, stuck-item rescue |
 | Workers | `src/ebs_llm/workers/` | One `BaseWorker` per stage (relevance, extractor, normalizer, scorer) |
+| Normalizers | `src/ebs_llm/extractor/normalizer/` | `disease.py` (DOID / Wikidata P699 multilingual), `geo.py` (pycountry) |
 | Pipeline | `src/ebs_llm/pipeline.py` | Orchestration + `--export` |
+
+## Disease normalisation
+
+`normalize_disease(name)` resolves a name in English, French, Spanish or Arabic to a DOID.
+Resolution order: manual overrides → multilingual index (Wikidata P699) → DOID OBO exact →
+DOID OBO substring (ranked). Sources are cached under `data/` and any unavailable source
+degrades to empty rather than raising. See [ADR-003](../decisions/ADR-003-disease-normalisation-v2a.md).
+
+Coverage is verified with `uv run python scripts/check_doid_overrides.py [--refresh]`.
 
 ## Queue stages
 
