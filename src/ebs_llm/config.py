@@ -34,7 +34,10 @@ class Config(BaseModel):
     # ── FSD (First Story Detection) ───────────────────────────────────────────
     # Cosine similarity threshold above which an article is flagged as a duplicate
     fsd_threshold: float = 0.85
-    # Path to the persisted FAISS index (created automatically on first run)
+    # Novelty score assigned to a confirmed duplicate (provisional — SPEC §10)
+    fsd_duplicate_score: float = 0.05
+    # Path to the persisted FAISS index (created automatically on first run);
+    # the article ids are stored alongside it as <path>.ids.json
     fsd_index_path: str = "data/fsd.index"
 
     # ── Database ──────────────────────────────────────────────────────────────

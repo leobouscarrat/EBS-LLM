@@ -7,6 +7,7 @@ no Ollama, no network, no on-disk FAISS index.
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 
 from ebs_llm.config import config
@@ -397,6 +398,90 @@ def test_extractor_worker_passes_article_to_llm(tmp_db):
     assert mock_extract.call_args.args[0].title == "Cholera – Haiti"
 
 
+# ── ExtractorWorker × FSD (issue #15) ─────────────────────────────────────────
+
+
+class _FakeFSD:
+    """Stand-in for FSDIndex — records every call without touching disk.
+
+    Args:
+        verdict: 3-tuple returned by ``query()``.
+    """
+
+    def __init__(self, verdict: tuple[bool, float, object] = (False, 0.0, None)) -> None:
+        """Start with the given query verdict and empty call logs."""
+        self.verdict = verdict
+        self.queried: list[str] = []
+        self.added: list[tuple[str, object]] = []
+        self.saves = 0
+
+    def query(self, text: str, threshold: float | None = None) -> tuple[bool, float, object]:
+        """Record the text and return the configured verdict."""
+        self.queried.append(text)
+        return self.verdict
+
+    def add(self, text: str, article_id: object) -> None:
+        """Record a single add call in the log."""
+        self.added.append((text, article_id))
+
+    def save(self) -> None:
+        """Count one persist of the index."""
+        self.saves += 1
+
+
+def test_extractor_worker_queries_fsd_with_source_text(tmp_db):
+    """The FSD check runs on title + 3000 chars of body, before extraction."""
+    fsd = _FakeFSD()
+    enqueue("filtered", _filtered_payload(), db_path=tmp_db)
+
+    with (
+        patch("ebs_llm.workers.extractor.get_fsd_index", return_value=fsd),
+        patch("ebs_llm.workers.extractor.extract_events", return_value=[]) as mock_extract,
+    ):
+        ExtractorWorker(db_path=tmp_db).run_all()
+
+    expected = _scraped_payload()["title"] + " " + _scraped_payload()["content"][:3000]
+    assert fsd.queried == [expected]
+    # Checked before the (expensive) LLM call.
+    mock_extract.assert_called_once()
+
+
+def test_extractor_worker_duplicate_still_extracts_events(tmp_db):
+    """A duplicate carries the verdict downstream; its events stay intact.
+
+    The scorer skips the KB lookup for duplicates — dropping the extraction
+    here too would force a re-extraction if a human later overrides the verdict.
+    """
+    fsd = _FakeFSD((True, 0.93, "https://example.com/original"))
+    enqueue("filtered", _filtered_payload(), db_path=tmp_db)
+
+    with (
+        patch("ebs_llm.workers.extractor.get_fsd_index", return_value=fsd),
+        patch("ebs_llm.workers.extractor.extract_events", return_value=[_event()]),
+    ):
+        ExtractorWorker(db_path=tmp_db).run_all()
+
+    payload = dequeue("extracted", 10, db_path=tmp_db)[1]
+    assert payload["fsd_is_duplicate"] is True
+    assert payload["fsd_sim"] == pytest.approx(0.93)
+    assert payload["fsd_nearest_url"] == "https://example.com/original"
+    assert payload["events"] == [_event().model_dump()]
+
+
+def test_extractor_worker_does_not_add_article_to_index(tmp_db):
+    """The extractor only queries; the score is only final after ScorerWorker."""
+    fsd = _FakeFSD()
+    enqueue("filtered", _filtered_payload(), db_path=tmp_db)
+
+    with (
+        patch("ebs_llm.workers.extractor.get_fsd_index", return_value=fsd),
+        patch("ebs_llm.workers.extractor.extract_events", return_value=[]),
+    ):
+        ExtractorWorker(db_path=tmp_db).run_all()
+
+    assert fsd.added == []
+
+
 # ── NormalizerWorker ──────────────────────────────────────────────────────────
 
 
@@ -451,23 +536,6 @@ def test_normalizer_worker_keeps_empty_event_list(tmp_db):
 
 
 # ── ScorerWorker ──────────────────────────────────────────────────────────────
-
-
-class _FakeFSD:
-    """Stand-in for FSDIndex — records adds and saves without touching disk."""
-
-    def __init__(self) -> None:
-        """Start with empty call logs."""
-        self.added: list[tuple[str, str]] = []
-        self.saves = 0
-
-    def add(self, text: str, url: str) -> None:
-        """Record a single add call in the log."""
-        self.added.append((text, url))
-
-    def save(self) -> None:
-        """Count one persist of the index."""
-        self.saves += 1
 
 
 def test_scorer_worker_is_terminal(tmp_db):
@@ -624,3 +692,130 @@ def test_scorer_worker_saves_fsd_not_at_all_on_empty_queue(tmp_db):
     assert fsd.saves == 0
     assert fsd.added == []
     mock_get.assert_not_called()
+
+
+def test_scorer_worker_never_saves_during_the_batch(tmp_db):
+    """No save happens while draining — the whole batch is flushed at the end."""
+    for _ in range(3):
+        enqueue("scored", _scored_payload(), db_path=tmp_db)
+
+    class _RecordingFSD(_FakeFSD):
+        """Records how many saves had happened at each ``add``."""
+
+        def __init__(self) -> None:
+            """Track saves observed per add."""
+            super().__init__()
+            self.saves_seen: list[int] = []
+
+        def add(self, text: str, article_id: object) -> None:
+            """Note the save count, then record the add."""
+            self.saves_seen.append(self.saves)
+            super().add(text, article_id)
+
+    fsd = _RecordingFSD()
+
+    with (
+        patch(
+            "ebs_llm.workers.scorer.article_novelty_score",
+            return_value=NoveltyResult(score=1.0, reason="new"),
+        ),
+        patch("ebs_llm.workers.scorer.update_kb"),
+        patch("ebs_llm.workers.scorer.get_fsd_index", return_value=fsd),
+    ):
+        ScorerWorker(db_path=tmp_db).run_all()
+
+    assert fsd.saves_seen == [0, 0, 0]
+    assert fsd.saves == 1
+
+
+def test_duplicate_novelty_score_comes_from_config():
+    """The duplicate novelty cap lives in config.py, not as a magic number."""
+    assert config.fsd_duplicate_score == 0.05
+
+
+def test_duplicate_novelty_score_is_read_at_call_time(tmp_db):
+    """Changing ``config.fsd_duplicate_score`` changes the stored novelty."""
+    payload = _scored_payload(
+        fsd_is_duplicate=True, fsd_sim=0.95, fsd_nearest_url="https://example.com/orig"
+    )
+    enqueue("scored", payload, db_path=tmp_db)
+
+    with (
+        patch("ebs_llm.workers.scorer.update_kb"),
+        patch("ebs_llm.workers.scorer.get_fsd_index", return_value=_FakeFSD()),
+        patch.object(config, "fsd_duplicate_score", 0.07),
+    ):
+        ScorerWorker(db_path=tmp_db).run_all()
+
+    with get_connection(tmp_db) as conn:
+        article = dict(conn.execute("SELECT * FROM articles").fetchone())
+    assert article["score_novelty"] == pytest.approx(0.07)
+
+
+def test_duplicate_article_novelty_never_exceeds_the_cap(tmp_db):
+    """Issue #15: duplicated articles end up with score_novelty ≤ 0.1."""
+    payload = _scored_payload(fsd_is_duplicate=True, fsd_sim=1.0, fsd_nearest_url="u")
+    enqueue("scored", payload, db_path=tmp_db)
+
+    with (
+        patch("ebs_llm.workers.scorer.update_kb") as mock_update_kb,
+        patch("ebs_llm.workers.scorer.get_fsd_index", return_value=_FakeFSD()),
+    ):
+        ScorerWorker(db_path=tmp_db).run_all()
+
+    with get_connection(tmp_db) as conn:
+        article = dict(conn.execute("SELECT * FROM articles").fetchone())
+    assert article["score_novelty"] <= 0.1
+    mock_update_kb.assert_not_called()
+
+
+def test_fsd_verdict_flows_through_the_worker_chain(tmp_db, tmp_path):
+    """End-to-end wiring: a rewrite of an indexed article is scored as a duplicate.
+
+    Runs the real ``ExtractorWorker`` → ``NormalizerWorker`` → ``ScorerWorker``
+    chain against a real ``FSDIndex`` whose embeddings are mocked, so the FSD
+    verdict, the payload hand-off and the novelty cap are exercised together.
+    """
+    from ebs_llm.novelty.fsd import FSDIndex
+
+    original = "Cholera – Haiti An outbreak of cholera was reported in Haiti."
+    rewrite = original + "::similar"
+
+    def _fake_embed(text: str) -> np.ndarray:
+        """One axis for the original, cosine 0.9 against it for the rewrite."""
+        if text.endswith("::similar"):
+            return np.array([0.9, np.sqrt(1 - 0.9**2)] + [0.0] * 382, dtype="float32")
+        return np.array([1.0] + [0.0] * 383, dtype="float32")
+
+    fsd = FSDIndex(str(tmp_path / "fsd.index"))
+    with patch("ebs_llm.novelty.fsd._embed", side_effect=_fake_embed):
+        fsd.add(original, "https://who.int/original")
+
+    with (
+        patch("ebs_llm.novelty.fsd._embed", side_effect=_fake_embed),
+        patch("ebs_llm.workers.extractor.get_fsd_index", return_value=fsd),
+        patch("ebs_llm.workers.scorer.get_fsd_index", return_value=fsd),
+        patch("ebs_llm.workers.extractor.extract_events", return_value=[_event()]),
+        patch("ebs_llm.workers.normalizer.normalize_disease", return_value=("DOID:1", True)),
+        patch("ebs_llm.workers.normalizer.normalize_location", return_value=("HTI", True)),
+        patch("ebs_llm.workers.normalizer.is_grounded", return_value=True),
+        patch("ebs_llm.workers.scorer.update_kb"),
+    ):
+        enqueue("filtered", _filtered_payload(), db_path=tmp_db)
+        enqueue(
+            "filtered",
+            _filtered_payload(
+                url="https://who.int/dup",
+                title="Cholera – Haiti",
+                content=rewrite[len("Cholera – Haiti ") :],
+            ),
+            db_path=tmp_db,
+        )
+        ExtractorWorker(db_path=tmp_db).run_all()
+        NormalizerWorker(db_path=tmp_db).run_all()
+        ScorerWorker(db_path=tmp_db).run_all()
+
+    with get_connection(tmp_db) as conn:
+        rows = {r["url"]: dict(r) for r in conn.execute("SELECT url, score_novelty, score_final FROM articles")}
+    assert set(rows) == {_scraped_payload()["url"], "https://who.int/dup"}
+    assert rows["https://who.int/dup"]["score_novelty"] <= 0.1
