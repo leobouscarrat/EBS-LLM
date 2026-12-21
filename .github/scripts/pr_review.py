@@ -49,13 +49,13 @@ def main() -> None:
         diff = diff[:MAX_DIFF_CHARS] + f"\n\n[Diff truncated — {MAX_DIFF_CHARS} chars shown]"
 
     client = OpenAI(
-        base_url="https://models.inference.ai.azure.com",
+        base_url="https://models.github.ai/inference",
         api_key=os.environ["GH_MODELS_TOKEN"],
     )
 
     try:
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="openai/gpt-4o-mini",
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": f"```diff\n{diff}\n```"},
@@ -64,11 +64,11 @@ def main() -> None:
             max_tokens=1500,
         )
     except Exception as e:
-        print(f"GitHub Models API call failed: {e}")
+        print(f"GitHub Models API call failed: {e}", file=sys.stderr)
         raise SystemExit(1)
 
     if not response.choices or not response.choices[0].message:
-        print("No response from model.")
+        print("No response from model.", file=sys.stderr)
         raise SystemExit(1)
 
     print(response.choices[0].message.content)
