@@ -19,12 +19,12 @@ from ebs_llm.extractor.normalizer.geo import normalize_location
 class TestDiseaseNormalizer:
     def test_exact_override(self):
         disease_id, normalized = normalize_disease("mpox")
-        assert disease_id == "DOID:13250"
+        assert disease_id == "DOID:3292"
         assert normalized is True
 
     def test_case_insensitive_override(self):
         disease_id, normalized = normalize_disease("Mpox")
-        assert disease_id == "DOID:13250"
+        assert disease_id == "DOID:3292"
         assert normalized is True
 
     def test_dengue_override(self):

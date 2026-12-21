@@ -233,13 +233,18 @@ Limites V1 identifiées par diagnostic (`scripts/check_doid_overrides.py`) :
 - **Overrides redondants** : 23 noms trouvés en exact match par le lookup OBO (maintenus pour robustesse aux changements de version)
 - **Seul introuvable** : `"h5n1"` — absent du fichier OBO, nécessite un override
 
-**V2a — Multilingue via Wikidata/Orphanet** :
+**V2a — Multilingue via Wikidata P699** (implémenté, voir `docs/decisions/ADR-003-disease-normalisation-v2a.md`) :
 
-Les ressources de Bouscarrat et al. (LREC 2020) couvrent Orphanet + DOID en 9+ langues :
-- `euranova/wikidata_property_extraction` — extraction des propriétés Wikidata (labels multilingues)
-- `euranova/orphanet_translation` — traductions Orphanet des noms de maladies
+Les datasets Hugging Face envisagés dans le ticket #14 (`euranova/orphanet_translation`, `euranova/wikidata_property_extraction`) **n'existent pas** : ce sont des dépôts GitHub de code (extracteurs SPARQL), sans données embarquées. La source retenue est donc **Wikidata directement**, via la propriété **P699 (Disease Ontology ID)**, interrogée sur le miroir QLever (`qlever.dev/api/wikidata`) : export complet par langue en < 1 s, sans clé d'API.
 
-Pipeline V2a : construire un dict `{nom_langue: DOID_id}` fusionnant DOID OBO + Orphanet translations → résolution directe des noms français, espagnols, arabes sans traduction préalable.
+Pipeline V2a — résolution par ordre de priorité :
+1. **Overrides manuels** (`_OVERRIDES`) — noms anglais *et* multilingues (fr/es/ar) pour les termes WHO DON ; corrigent les faux positifs du matching machine
+2. **Index multilingue, même langue** — `{(nom_normalisé, langue): DOID}` construit depuis les labels P699 (en 10 827 / fr 6 392 / es 3 226 / ar 3 015), mis en cache dans `data/disease_multilingual.json`
+3. **Index multilingue, toutes langues** — repli insensible à la langue détectée
+4. **DOID OBO exact** — noms et synonymes anglais
+5. **DOID OBO substring, classé** — égalité de longueur puis label le plus court ; le scan non classé de V1 renvoyait `"plague"` → *pneumonic plague* et `"nipah"` → *Nipah virus encephalitis* par simple effet d'ordre
+
+La détection de langue est heuristique (script arabe, diacritiques, petit lexique), suffisante pour arbitrer entre langues. Si Wikidata est injoignable, l'index est vide et le normalizer continue sur OBO + overrides — aucun crash. Le script `scripts/check_doid_overrides.py` vérifie que chaque override résout vers son DOID attendu et que chaque DOID existe dans `doid.obo`.
 
 **V2b — Similarité sémantique (approche embedding)** :
 
