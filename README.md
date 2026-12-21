@@ -81,6 +81,9 @@ All tunable parameters are in `src/ebs_llm/config.py`:
 | `kb_expiry_days` | `180` | Days after which a KB arc is considered expired (re-emergence) |
 | `relevance_model` | `qwen2.5:3b` | Ollama model for relevance scoring |
 | `extraction_model` | `qwen2.5:3b` | Ollama model for event extraction |
+| `fsd_threshold` | `0.85` | Cosine similarity above which an article is a duplicate (FSD) |
+| `fsd_duplicate_score` | `0.05` | Novelty score assigned to a duplicate |
+| `fsd_index_path` | `data/fsd.index` | FAISS index path (ids kept in `data/fsd.index.ids.json`) |
 | `db_path` | `data/ebs.db` | SQLite database path |
 
 > All score values are provisional — see `SPEC.md §10` for calibration checklist.
@@ -104,8 +107,9 @@ src/ebs_llm/
 │   └── filter.py       # LLM relevance filter
 ├── extractor/
 │   └── event.py        # LLM event extractor
-└── novelty/
-    └── scorer.py       # novelty scorer + KB update logic
+├── novelty/
+│   ├── fsd.py          # First Story Detection: FAISS cosine dedup + persistence
+│   └── scorer.py       # novelty scorer + KB update logic
 tests/                  # 29 unit tests (all mocked, no network/LLM required)
 SPEC.md                 # full project specification
 ```
@@ -137,6 +141,12 @@ The KB is a SQLite graph of `(disease, location, population)` nodes with `epi_st
 | Last seen > 6 months ago | 0.9 |
 | `epi_status` changed | 0.8 |
 | Known, same status | 0.1 |
+| Near-duplicate article (FSD cosine ≥ `fsd_threshold`) | `fsd_duplicate_score` (0.05) — KB lookup skipped |
+
+Deduplication runs *before* extraction in `ExtractorWorker`: the article text is compared
+(cosine similarity, `all-MiniLM-L6-v2` embeddings) against every previously processed article
+in a persisted FAISS `IndexFlatIP`. A duplicate still gets extracted and stored — it just cannot
+score as novel, so an analyst who disagrees with the verdict has the events available.
 
 ## Roadmap
 
@@ -144,7 +154,7 @@ The KB is a SQLite graph of `(disease, location, population)` nodes with `epi_st
 - [ ] #12 feat: multi-stage workers (ADR-002)
 - [ ] #13 fix: geo normalisation V2 (country-converter + geonamescache)
 - [ ] #14 feat: disease normalisation V2a (Wikidata/Orphanet multilingue)
-- [ ] #15 feat: FSD déduplication (FAISS MiniLM-L6-v2)
+- [x] #15 feat: FSD déduplication (FAISS MiniLM-L6-v2)
 - [ ] #16 feat: scraper MedISys/EMM (RSS/XML)
 
 - [ ] ProMED scraper (academic API access pending) → v0.4+

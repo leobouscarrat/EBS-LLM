@@ -13,8 +13,6 @@ from .base import BaseWorker
 
 logger = logging.getLogger(__name__)
 
-_DUPLICATE_SCORE = 0.05
-
 _SAVE_ARTICLE_SQL = """
 INSERT OR IGNORE INTO articles
    (url, source, title, content, lang, scraped_at,
@@ -92,7 +90,7 @@ class ScorerWorker(BaseWorker):
         if payload.get("fsd_is_duplicate"):
             sim = payload.get("fsd_sim", 0.0)
             novelty = NoveltyResult(
-                score=_DUPLICATE_SCORE,
+                score=config.fsd_duplicate_score,
                 reason=(
                     f"Near-duplicate article (cosine={sim:.2f} ≥ {config.fsd_threshold})"
                     f" of: {payload.get('fsd_nearest_url')}"
@@ -191,11 +189,11 @@ class ScorerWorker(BaseWorker):
 
     # ── FSD batching ──────────────────────────────────────────────────────────
 
-    def _fsd_add(self, text: str, url: str) -> None:
-        """Buffer an FSD index addition (persisted once per batch)."""
+    def _fsd_add(self, text: str, article_id: object) -> None:
+        """Buffer an FSD index addition (persisted once per batch, in :meth:`finalize`)."""
         if self._fsd is None:
             self._fsd = get_fsd_index()
-        self._fsd.add(text, url)
+        self._fsd.add(text, article_id)
         self._fsd_added += 1
 
     def finalize(self) -> None:
