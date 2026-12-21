@@ -42,6 +42,9 @@ class Config(BaseModel):
 
     # ── Queue ─────────────────────────────────────────────────────────────────
     queue_poll_interval_seconds: float = 5.0
+    # How long a dequeued item stays locked before rescue_stale() requeues it.
+    # Must comfortably exceed the slowest stage (two LLM calls for extraction).
+    queue_lock_window_minutes: int = 10
 
 
 # Singleton — import this everywhere
