@@ -36,11 +36,14 @@ ollama pull qwen2.5:3b
 ## Usage
 
 ```bash
-# Run the pipeline (fetches 20 most recent WHO DON articles)
+# Run the pipeline over every registered source (WHO DON + PADI-web)
 uv run ebs-run
 
-# Or specify how many articles to fetch
-uv run python -m ebs_llm.pipeline 10
+# Restrict to one source: who_don | padiweb | all
+uv run ebs-run --source padiweb
+
+# Or specify how many articles to fetch per source
+uv run python -m ebs_llm.pipeline 10 --source who_don
 
 # Also export a ranked snapshot to data/results.json (opt-in)
 uv run ebs-run --export
@@ -99,7 +102,9 @@ src/ebs_llm/
 ├── queue.py            # SQLite-backed inter-block queue
 ├── pipeline.py         # end-to-end orchestration
 ├── scraper/
-│   └── who_don.py      # WHO Disease Outbreak News scraper
+│   ├── __init__.py     # SOURCES registry (source name → fetch callable)
+│   ├── who_don.py      # WHO Disease Outbreak News scraper (JSON API)
+│   └── padiweb.py      # PADI-web scraper (JSON API, multilingual)
 ├── relevance/
 │   └── filter.py       # LLM relevance filter
 ├── extractor/
@@ -123,9 +128,16 @@ Tests are fully mocked (no network calls, no Ollama required).
 | Source | Status | Access |
 |---|---|---|
 | WHO Disease Outbreak News | ✅ MVP | JSON API (public) |
+| PADI-web | ✅ v0.3 | JSON API (public, no key) — replaces MedISys/EMM |
 | ProMED | 🔜 V2 | Academic API access pending |
-| MedISys / EMM | 🔜 V2 | RSS/XML public |
+| MedISys / EMM | ❌ withdrawn | Feed retired upstream — see issue #16 |
 | CIDRAP, Outbreak News Today | 🔜 V2 | HTML scraping |
+
+> **MedISys/EMM** was the planned multilingual source. The EMM Newsbrief was discontinued
+> permanently and MedISys is being phased out (15/09/2026); the replacement dashboard exposes
+> only per-(country, disease) aggregate counts, with no article text. **PADI-web** (CIRAD)
+> delivers the same multilingual coverage (original-language full text across FR, DE, SL, AR,
+> RU, ZH, …) through a public JSON API, so #16 was built against it instead.
 
 ## Knowledge Base
 
