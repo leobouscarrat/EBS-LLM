@@ -136,10 +136,17 @@ score_final = α × score_novelty + (1 - α) × score_interest    (α > 0.5)
 |---|---|---|---|---|
 | ProMED | EN | API REST — voir note ci-dessous | Plusieurs fois/jour | ✅ |
 | WHO Disease Outbreak News | EN | Scraping HTML | Quotidien | ✅ |
-| MedISys / EMM | 50+ langues | Flux RSS/XML public | Continu | 🔜 V2 |
-| PADI-web | EN + 16 langues | API JSON | Quotidien | 🔜 V2 |
+| MedISys / EMM | 50+ langues | ❌ retiré en amont | — | ❌ abandonné |
+| PADI-web | EN + 16 langues | API JSON | Quotidien | ✅ v0.3 |
 | CIDRAP News Scan | EN | Scraping HTML | Quotidien | 🔜 V2 |
 | Outbreak News Today | EN | Scraping HTML | Quotidien | 🔜 V2 |
+
+**Note MedISys / EMM** : EMM Newsbrief a été définitivement arrêté et MedISys est en cours de
+retrait (15/09/2026). Le tableau de bord de remplacement n'expose que des compteurs agrégés par
+(pays, maladie) — ni url, ni titre, ni corps d'article — donc aucune source exploitable au niveau
+article. **PADI-web** (CIRAD) remplace cette source pour l'issue #16 : couverture multilingue
+équivalente (texte intégral dans la langue d'origine : FR, DE, SL, AR, RU, ZH, …) via une API
+JSON publique sans clé.
 
 **Note ProMED API** : l'accès API est réservé aux plans entreprise/académique (tarif sur devis, pas de self-service). Il couvre uniquement les données depuis janvier 2025. L'alternative est le scraping HTML du site public ou les flux email. Un accès académique est à demander directement à ProMED (contact via isid.org). En attendant, WHO DON suffit pour démarrer.
 

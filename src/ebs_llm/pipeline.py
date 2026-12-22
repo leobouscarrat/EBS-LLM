@@ -14,7 +14,8 @@ from pathlib import Path
 
 from .db import get_connection, init_db
 from .queue import enqueue, init_queue
-from .scraper.who_don import fetch_recent
+from .schemas import Article
+from .scraper import SOURCES, fetch
 from .workers import ExtractorWorker, NormalizerWorker, RelevanceWorker, ScorerWorker
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -61,27 +62,85 @@ def _write_results_json(output: str = DEFAULT_OUTPUT, db_path: str | None = None
     logger.info("Exported %d article(s) to %s", len(results), path)
 
 
+def _known_urls(db_path: str | None = None) -> set[str]:
+    """Return every article URL already stored in the database.
+
+    Args:
+        db_path: Path to the SQLite file. Defaults to ``config.db_path``.
+
+    Returns:
+        Set of stored URLs — the dedup baseline for a new run.
+    """
+    with get_connection(db_path) as conn:
+        return {row["url"] for row in conn.execute("SELECT url FROM articles")}
+
+
+def _collect_articles(
+    source: str, n: int, known: set[str], skipped: set[str]
+) -> list[Article]:
+    """Fetch one or all sources, skipping URLs already seen.
+
+    A failure in one source while running ``all`` is logged and that source is
+    skipped — a dead vendor must never take down the whole run. When a single
+    source was named explicitly, its failure propagates: the run asked for it.
+
+    Args:
+        source: ``"all"`` or a key of ``SOURCES``.
+        n: Articles requested per source.
+        known: URLs already in the database; articles matching these are dropped.
+        skipped: URLs already collected in this run; updated in place so the
+            second source cannot re-add a URL the first one returned.
+
+    Returns:
+        Deduplicated articles from every source that succeeded.
+    """
+    names = list(SOURCES) if source == "all" else [source]
+    collected: list[Article] = []
+
+    for name in names:
+        try:
+            articles = fetch(name, n=n)
+        except Exception as exc:  # noqa: BLE001 — one source must not kill the run
+            if source != "all":
+                raise
+            logger.warning("Source %r failed (%s) — skipping it.", name, exc)
+            continue
+
+        kept = 0
+        for article in articles:
+            if article.url in known or article.url in skipped:
+                continue
+            skipped.add(article.url)
+            collected.append(article)
+            kept += 1
+        logger.info("Source %r: %d article(s), %d new.", name, len(articles), kept)
+
+    return collected
+
+
 def run(
     n: int = 20,
     export: bool = False,
     output: str = DEFAULT_OUTPUT,
     db_path: str | None = None,
+    source: str = "all",
 ) -> None:
     """Run the full EBS pipeline through the four queue stages.
 
     Args:
-        n: Number of recent WHO DON articles to fetch.
+        n: Number of recent articles to fetch per source.
         export: Also write ``output`` as ranked JSON (off by default).
         output: Path used when ``export`` is true.
         db_path: Path to the SQLite file. Defaults to ``config.db_path``.
+        source: ``"all"`` (every registered source) or one source name —
+            ``"who_don"`` / ``"padiweb"``.
     """
     init_db(db_path)
     init_queue(db_path)
 
-    logger.info("=== EBS-LLM pipeline starting ===")
-    logger.info("Fetching %d recent WHO DON articles...", n)
-    articles = fetch_recent(n=n)
-    logger.info("Fetched %d articles — enqueuing.", len(articles))
+    logger.info("=== EBS-LLM pipeline starting (source=%s) ===", source)
+    articles = _collect_articles(source, n, _known_urls(db_path), set())
+    logger.info("Fetched %d new article(s) — enqueuing.", len(articles))
 
     for article in articles:
         enqueue("scraped", article.model_dump(mode="json"), db_path=db_path)
@@ -100,18 +159,29 @@ def run(
 
 
 def main(db_path: str | None = None) -> None:
-    """CLI entry point for ``ebs-run [N] [--export]``.
+    """CLI entry point for ``ebs-run [N] [--export] [--source NAME]``.
 
     Args:
         db_path: Path to the SQLite file. Defaults to ``config.db_path``.
+
+    ``--source`` accepts ``all`` (default) or one name from
+    :data:`ebs_llm.scraper.SOURCES` (``who_don``, ``padiweb``).
     """
     args = sys.argv[1:]
     n = 20
-    for arg in args:
+    source = "all"
+    for i, arg in enumerate(args):
         if arg.isdigit():
             n = int(arg)
+        elif arg == "--source" and i + 1 < len(args):
+            source = args[i + 1]
+        elif arg.startswith("--source="):
+            source = arg.split("=", 1)[1]
 
-    run(n=n, export="--export" in args, db_path=db_path)
+    if source != "all" and source not in SOURCES:
+        raise SystemExit(f"Unknown --source {source!r}. Choose from: all, {', '.join(SOURCES)}")
+
+    run(n=n, export="--export" in args, db_path=db_path, source=source)
 
 
 if __name__ == "__main__":

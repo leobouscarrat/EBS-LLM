@@ -3,10 +3,13 @@
 import json
 from unittest.mock import patch
 
+import pytest
+
 from ebs_llm import pipeline
 from ebs_llm.db import get_connection
 from ebs_llm.queue import enqueue, init_queue
 from ebs_llm.schemas import Article
+from ebs_llm.scraper import SOURCES
 
 _ARTICLE = Article(
     url="https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON001",
@@ -43,7 +46,18 @@ def _stop_workers() -> None:
     patch.stopall()
 
 
-def test_run_runs_each_worker_in_pipeline_order(tmp_db):
+@pytest.fixture(autouse=True)
+def _single_stubbed_source(monkeypatch):
+    """Pin the run to one stubbed source so orchestration tests stay source-agnostic.
+
+    ``run()`` defaults to ``source="all"``; without this every test would also
+    hit the real PADI-web scraper. Yields the stub so tests can re-point it.
+    """
+    monkeypatch.setitem(SOURCES, "who_don", lambda n=20, **kw: [_ARTICLE])
+    monkeypatch.setitem(SOURCES, "padiweb", lambda n=20, **kw: [])
+
+
+def test_run_runs_each_worker_in_pipeline_order(tmp_db, monkeypatch):
     """run() calls the four workers' run_all() in pipeline order."""
     order: list[str] = []
     mocks = _start_workers()
@@ -52,8 +66,7 @@ def test_run_runs_each_worker_in_pipeline_order(tmp_db):
             ["relevance", "extractor", "normalizer", "scorer"], mocks, strict=True
         ):
             mock_cls.return_value.run_all.side_effect = lambda n=name: order.append(n)
-        with patch.object(pipeline, "fetch_recent", return_value=[_ARTICLE]):
-            pipeline.run(n=1, db_path=tmp_db)
+        pipeline.run(n=1, db_path=tmp_db)
     finally:
         _stop_workers()
 
@@ -64,8 +77,7 @@ def test_run_enqueues_scraped_items(tmp_db):
     """run() enqueues every scraped article onto the 'scraped' stage."""
     _start_workers()
     try:
-        with patch.object(pipeline, "fetch_recent", return_value=[_ARTICLE]):
-            pipeline.run(n=1, db_path=tmp_db)
+        pipeline.run(n=1, db_path=tmp_db)
     finally:
         _stop_workers()
 
@@ -80,8 +92,7 @@ def test_run_writes_no_results_json_by_default(tmp_db, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _start_workers()
     try:
-        with patch.object(pipeline, "fetch_recent", return_value=[_ARTICLE]):
-            pipeline.run(n=1, db_path=tmp_db)
+        pipeline.run(n=1, db_path=tmp_db)
     finally:
         _stop_workers()
 
@@ -134,13 +145,13 @@ def test_export_includes_article_events(tmp_db, tmp_path):
     assert rows[0]["events"][0]["disease"] == "cholera"
 
 
-def test_run_with_export_writes_file(tmp_db, tmp_path):
+def test_run_with_export_writes_file(tmp_db, tmp_path, monkeypatch):
     """run(export=True) writes the results file, even with no stored articles."""
     target = tmp_path / "out" / "results.json"
+    monkeypatch.setitem(SOURCES, "who_don", lambda n=20, **kw: [])
     _start_workers()
     try:
-        with patch.object(pipeline, "fetch_recent", return_value=[]):
-            pipeline.run(n=1, export=True, output=str(target), db_path=tmp_db)
+        pipeline.run(n=1, export=True, output=str(target), db_path=tmp_db)
     finally:
         _stop_workers()
 
