@@ -22,12 +22,16 @@ dependencies = [
     "python-dateutil>=2.9",
     "tenacity>=8.3",
     "obonet>=1.1.1",
-    "pycountry>=26.2.16",
+    # Geo normalisation V2 (ADR-003) — pycountry dropped: its fuzzy search mapped
+    # "Republic of Korea" to KP.
+    "country-converter>=1.4",
     # FSD / deduplication
     "sentence-transformers>=2.7",
     "faiss-cpu>=1.8",
     "streamlit>=1.40.0",
     "plotly>=6.6.0",
+    "geonamescache>=3.0.2",
+    "pandas>=3.0.1",
 ]
 
 [project.optional-dependencies]

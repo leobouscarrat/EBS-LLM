@@ -252,19 +252,36 @@ Pipeline V2a : construire un dict `{nom_langue: DOID_id}` fusionnant DOID OBO + 
 
 Encoder tous les labels de maladies avec un modèle médical (ex. BioLORD-2023) → index FAISS. Pour chaque nom de maladie extrait, récupérer le plus proche voisin dans l'espace d'embedding → `disease_id` canonique + `disease_sim ∈ [0, 1]`. Ce score de similarité sera intégré dans le calcul de nouveauté (§5.3). Supporte nativement le multilingue et les variantes orthographiques.
 
-**Normalisation géographique** : `pycountry` (fuzzy search, pas d'API externe). **V1 : normalisation au niveau pays uniquement.** Un événement est identifié par `(disease_id, country_code)` dans la KB — toutes les régions d'un même pays sont regroupées sous le même nœud.
+**Normalisation géographique (V2, livrée)** : `country-converter` + `geonamescache` + table d'overrides, **sans API externe**. **Normalisation au niveau pays uniquement.** Un événement est identifié par `(disease_id, country_code)` dans la KB — toutes les régions d'un même pays sont regroupées sous le même nœud.
 
-Limites V1 identifiées par diagnostic (`scripts/check_geo_normalizer.py`, 36 cas WHO DON réels) :
+Limites V1 (pycountry, historique — `scripts/check_geo_normalizer.py`, 36 cas WHO DON réels, **18/36**) :
 - **Multilingue** : noms français et espagnols non résolus (ex. `"Allemagne"`, `"États-Unis"` → None)
 - **Villes** : résolution partielle — Kinshasa/Lagos/Nairobi/Dakar trouvés, Wuhan/Riyadh/Karachi non
 - **Régions** : North Kivu, Équateur (province DRC), Hejaz non résolus
 - **Bugs pycountry** : `"Republic of Korea"` → KP (Corée du Nord) ; `"Iran (Islamic Republic of)"` → None
 
-**V2 — Normalisation géographique étendue** :
-- `country-converter` (coco) pour les noms de pays multilingues (~2 MB, offline)
-- `geonamescache` pour la résolution ville → pays (~5 MB, offline, ~5000 villes majeures)
-- Table d'overrides manuelle pour les régions WHO DON fréquentes (North Kivu, provinces DRC, etc.)
-- Correctif des bugs pycountry (noms ONU formels, parenthèses)
+**V2 — Normalisation géographique étendue** (issue #13, ADR-003, **36/36** sur le même diagnostic) :
+
+Ordre de résolution, premier succès retenu (toutes les étapes comparent une clé repliée — accents
+retirés, minuscules) :
+```
+overrides manuels → code ISO → regex country-converter → villes geonamescache → mot-clé pays → None
+```
+- `country-converter` (coco) — regex par pays fournies par le paquet (couvre les noms ONU
+  formels, ex. `"Republic of Korea"` → KR, `"Iran (Islamic Republic of)"` → IR) (~2 MB, offline).
+  Coco ne fournit **que** les noms anglais : les noms français/espagnols vivent dans la table
+  d'overrides du normalizer.
+- `geonamescache` — résolution ville → pays, restreinte aux villes de **≥ 100 000 habitants**
+  (~34k villes dans la base ; le seuil évite les collisions de noms courts avec des pays et les
+  homonymes du type `Guinea`/`Male`/`Lima`) (~5 MB, offline).
+- Table d'overrides manuelle — provinces DRC (North/South Kivu, Ituri, Équateur, Kasaï,
+  Haut-Katanga…), régions saoudiennes (Hejaz), provinces éthiopiennes/soudanaises, alias pays
+  (`DRC`, `Burma`, `the Netherlands`…) et noms français/espagnols par pays.
+- Le fallback « mot-clé pays » ne retient que des mots distinctifs (les mots ambigus —
+  `africa`, `guinea`, `united`, `south`… — sont exclus, sinon « West Africa » devenait ZA).
+
+**Ambiguïtés assumées** : `"Punjab"` seul → `IN` (l'état indien est le sens dominant dans les
+DON ; `"Punjab, Pakistan"` → `PK`) ; `"Congo"` seul → `CG`, `DRC`/`"DR Congo"` → `CD`.
 
 > **Questions ouvertes pour V2+ (granularité géographique)** :
 > - Un événement dans une région non encore vue d'un pays connu est-il nouveau ? (ex. dengue en Île-de-France alors que dengue France est dans la KB)
